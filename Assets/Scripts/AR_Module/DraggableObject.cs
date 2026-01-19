@@ -1,0 +1,424 @@
+using UnityEngine;
+using LabAR.AR;
+
+public class DraggableObject : MonoBehaviour
+{
+    // --- STATIC: QUẢN LÝ TRẠNG THÁI TOÀN CỤC ---
+    // Biến này đảm bảo chỉ có 1 vật được xoay tại 1 thời điểm
+    public static DraggableObject ActiveRotator = null;
+
+    [Header("Status")]
+    private bool isAnchored = false;
+    private bool isDragging = false;
+    private bool isValidPosition = true;
+    
+    // --- MODE CONTROL ---
+    [Header("Interaction Settings")]
+    [SerializeField] private bool isRotationMode = false; 
+    [SerializeField] private float rotationSpeed = 0.5f;  
+    [SerializeField] private float autoRotationSpeed = 50f; 
+    [SerializeField] private Color rotationModeColor = Color.yellow; 
+    [SerializeField] private Color errorColor = new Color(1f, 0f, 0f, 0.5f);
+
+    // --- DOCK DATA ---
+    private Vector3 originalDockPosition;
+    private Quaternion originalDockRotation;
+    private Vector3 originalDockScale; 
+    private Transform dockParent;
+
+    private Vector3 draggingScale; 
+    private Vector3 gameScale = Vector3.one;
+    
+    private float lastTapTime = 0f;
+    private float doubleTapDelay = 0.3f;
+
+    private Camera cam;
+    
+    private Renderer[] renderers;
+    private Color[] originalColors;
+
+    void Start()
+    {
+        cam = Camera.main;
+        dockParent = transform.parent;
+        
+        CenterMeshPivot(); 
+
+        originalDockPosition = transform.localPosition;
+        originalDockScale = transform.localScale;
+        
+        // Fix lỗi siêu nhỏ khi kéo
+        draggingScale = originalDockScale * 4.0f; 
+
+        // --- BƯỚC 1: TĂNG KÍCH THƯỚC VA CHẠM (FIX KHÓ BẤM) ---
+        EnsureClickableCollider();
+
+        // --- BƯỚC 2: ĐIỀU CHỈNH GÓC XOAY TRÊN DOCK ---
+        transform.localRotation = Quaternion.Euler(0, 0, 45f) * transform.localRotation * Quaternion.Euler(0, 180f, 0);
+        originalDockRotation = transform.localRotation;
+
+        renderers = GetComponentsInChildren<Renderer>();
+        if (renderers.Length > 0)
+        {
+            originalColors = new Color[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i].material.HasProperty("_Color"))
+                    originalColors[i] = renderers[i].material.color;
+                else
+                    originalColors[i] = Color.white;
+            }
+        }
+    }
+
+    void OnDisable()
+    {
+        // Nếu vật bị tắt hoặc hủy, trả lại quyền điều khiển cho hệ thống
+        if (ActiveRotator == this) ActiveRotator = null;
+    }
+
+    // --- HÀM MỚI: TỰ ĐỘNG BƠM COLLIDER CHO DỄ BẤM ---
+    private void EnsureClickableCollider()
+    {
+        Quaternion currentRot = transform.localRotation;
+        Vector3 currentScale = transform.localScale;
+
+        transform.localRotation = Quaternion.identity;
+        transform.localScale = Vector3.one;
+
+        Bounds bounds = new Bounds(transform.position, Vector3.zero);
+        Renderer[] rends = GetComponentsInChildren<Renderer>();
+        if (rends.Length > 0)
+        {
+            bounds = rends[0].bounds;
+            foreach (Renderer r in rends) bounds.Encapsulate(r.bounds);
+        }
+
+        BoxCollider boxCol = GetComponent<BoxCollider>();
+        if (boxCol == null)
+        {
+            boxCol = gameObject.AddComponent<BoxCollider>();
+        }
+
+        boxCol.center = transform.InverseTransformPoint(bounds.center);
+        boxCol.size = bounds.size;
+
+        // --- CHỈNH SỬA QUAN TRỌNG: TĂNG VÙNG BẤM ---
+        // Tăng độ dày tối thiểu lên 0.08 (8cm) - Gần bằng kích thước ô Dock
+        // Điều này giúp người dùng bấm vào khoảng không xung quanh vật (trong dock) vẫn ăn.
+        Vector3 s = boxCol.size;
+        float clickPadding = 0.08f; 
+        if (s.x < clickPadding) s.x = clickPadding;
+        if (s.y < clickPadding) s.y = clickPadding;
+        if (s.z < clickPadding) s.z = clickPadding;
+        boxCol.size = s;
+
+        transform.localRotation = currentRot;
+        transform.localScale = currentScale;
+    }
+
+    private void CenterMeshPivot()
+    {
+        Renderer[] rends = GetComponentsInChildren<Renderer>();
+        if (rends.Length == 0) return;
+
+        Bounds bounds = rends[0].bounds;
+        foreach (Renderer r in rends) bounds.Encapsulate(r.bounds);
+
+        Vector3 centerOffset = transform.position - bounds.center;
+        foreach (Transform child in transform)
+        {
+            child.position += centerOffset;
+        }
+    }
+
+    public void SetTargetSizeInMeters(float sizeInMeters)
+    {
+        Bounds totalBounds = new Bounds(transform.position, Vector3.zero);
+        Renderer[] allRenderers = GetComponentsInChildren<Renderer>();
+        
+        if (allRenderers.Length > 0)
+        {
+            totalBounds = allRenderers[0].bounds;
+            for(int i=1; i<allRenderers.Length; i++) totalBounds.Encapsulate(allRenderers[i].bounds);
+        }
+        
+        if (transform.localScale.x == 0) return;
+
+        float currentMaxDim = Mathf.Max(totalBounds.size.x, totalBounds.size.y, totalBounds.size.z);
+        float rawSize = currentMaxDim / transform.localScale.x; 
+
+        if (rawSize > 0)
+        {
+            float factor = sizeInMeters / rawSize;
+            this.gameScale = new Vector3(factor, factor, factor); 
+        }
+        else
+        {
+            this.gameScale = new Vector3(0.2f, 0.2f, 0.2f);
+        }
+    }
+
+    void Update()
+    {
+        HandleInput();
+        HandleAutoRotation();
+    }
+
+    private void HandleAutoRotation()
+    {
+        // Tự động xoay khi ở trên Dock và không có ai đang chiếm quyền xoay
+        if (!isAnchored && !isDragging && ActiveRotator == null)
+        {
+            transform.localRotation = Quaternion.AngleAxis(autoRotationSpeed * Time.deltaTime, Vector3.up) * transform.localRotation;
+        }
+    }
+
+    private void HandleInput()
+    {
+        if (Input.touchCount == 0) return;
+        Touch touch = Input.GetTouch(0);
+
+        // --- LOGIC 1: NẾU ĐANG CÓ VẬT XOAY (Global Rotation) ---
+        if (ActiveRotator != null)
+        {
+            // Nếu tôi là vật đang xoay -> Tôi nhận mọi input xoay từ màn hình
+            if (ActiveRotator == this)
+            {
+                if (touch.phase == TouchPhase.Moved)
+                {
+                    HandleRotationDrag(touch.deltaPosition);
+                }
+                else if (touch.phase == TouchPhase.Began)
+                {
+                    // Check Double Tap để thoát chế độ xoay
+                    // Vẫn cần raycast để biết có bấm trúng mình không (để tắt)
+                    Ray rayCheck = cam.ScreenPointToRay(touch.position);
+                    RaycastHit hitCheck;
+                    if (Physics.Raycast(rayCheck, out hitCheck))
+                    {
+                        if (hitCheck.transform == this.transform || hitCheck.transform.IsChildOf(this.transform))
+                        {
+                             CheckDoubleTapForExit();
+                        }
+                    }
+                }
+                else if (touch.phase == TouchPhase.Ended)
+                {
+                    CheckCollision(); // Check lại màu đỏ/vàng khi thả tay
+                }
+            }
+            // Nếu có vật khác đang xoay -> Tôi (vật khác) nằm im, không nhận input
+            return;
+        }
+
+        // --- LOGIC 2: KHÔNG CÓ AI XOAY -> XỬ LÝ KÉO THẢ BÌNH THƯỜNG ---
+        Ray ray = cam.ScreenPointToRay(touch.position);
+
+        if (touch.phase == TouchPhase.Began)
+        {
+            RaycastHit hit;
+            if (Physics.Raycast(ray, out hit))
+            {
+                if (hit.transform == this.transform || hit.transform.IsChildOf(this.transform))
+                {
+                    if (isAnchored) 
+                    {
+                        // Đã dán tường -> Check double tap để vào Rotation Mode
+                        CheckDoubleTapForExit();
+                        if (!isRotationMode) // Nếu không vào mode xoay thì là kéo
+                        {
+                            isDragging = true;
+                            OnPickUp();
+                        }
+                    }
+                    else
+                    {
+                        // Đang ở Dock -> Bấm là dính luôn ("Nhảy ra")
+                        isDragging = true;
+                        OnPickUp();
+                        
+                        // Cập nhật vị trí ngay lập tức theo ngón tay (không chờ Moved)
+                        DragOnPlane(ray); 
+                    }
+                }
+            }
+        }
+        else if (touch.phase == TouchPhase.Moved && isDragging)
+        {
+            DragOnPlane(ray);
+        }
+        else if ((touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled) && isDragging)
+        {
+            isDragging = false;
+            OnDrop();
+        }
+    }
+
+    private void CheckDoubleTapForExit()
+    {
+        if (Time.time - lastTapTime < doubleTapDelay)
+        {
+            ToggleRotationMode();
+            lastTapTime = 0; 
+        }
+        else
+        {
+            lastTapTime = Time.time;
+        }
+    }
+
+    private void ToggleRotationMode()
+    {
+        isRotationMode = !isRotationMode;
+        
+        if (isRotationMode)
+        {
+            // Bật chế độ xoay -> Chiếm quyền điều khiển
+            ActiveRotator = this;
+            SetColorOverlayCustom(rotationModeColor);
+        }
+        else
+        {
+            // Tắt chế độ xoay -> Trả quyền
+            if (ActiveRotator == this) ActiveRotator = null;
+            CheckCollision(); 
+        }
+    }
+
+    private void HandleRotationDrag(Vector2 delta)
+    {
+        // Xoay toàn màn hình: Không cần check Raycast
+        float zRot = -delta.x * rotationSpeed;
+        float xRot = delta.y * rotationSpeed;
+        transform.Rotate(xRot, 0, zRot, Space.Self);
+        CheckCollision();
+    }
+
+    private void OnPickUp()
+    {
+        transform.SetParent(null);
+        
+        if (!isAnchored)
+        {
+            transform.localScale = draggingScale; 
+            transform.rotation = Quaternion.Euler(0, 180, 0); 
+        }
+
+        CheckCollision();
+    }
+
+    private void DragOnPlane(Ray ray)
+    {
+        RaycastHit[] hits = Physics.RaycastAll(ray, 100f);
+        
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider.gameObject.name == "Hit_Plane")
+            {
+                Transform anchorTrans = hit.collider.transform.parent; 
+                Vector3 localPoint = anchorTrans.InverseTransformPoint(hit.point);
+                
+                localPoint.z = -0.1f; 
+
+                transform.position = anchorTrans.TransformPoint(localPoint);
+                
+                CheckCollision();
+                return;
+            }
+        }
+    }
+
+    private void CheckCollision()
+    {
+        isValidPosition = true;
+        Collider myCol = GetComponentInChildren<Collider>();
+        
+        if (myCol != null)
+        {
+            Collider[] hits = Physics.OverlapBox(myCol.bounds.center, myCol.bounds.extents * 0.95f, Quaternion.identity);
+            
+            foreach (var h in hits)
+            {
+                if (h.transform.IsChildOf(transform)) continue; 
+                
+                if (h.CompareTag("StartPoint")) 
+                {
+                    isValidPosition = false;
+                    break;
+                }
+            }
+        }
+        
+        UpdateVisualColor();
+    }
+
+    private void UpdateVisualColor()
+    {
+        if (!isValidPosition) SetColorOverlayCustom(errorColor); 
+        else if (isRotationMode) SetColorOverlayCustom(rotationModeColor);
+        else ResetColorOriginal(); 
+    }
+
+    private void SetColorOverlayCustom(Color color)
+    {
+        if (renderers == null) return;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+            renderers[i].material.color = color;
+        }
+    }
+
+    private void ResetColorOriginal()
+    {
+        if (renderers == null) return;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+            renderers[i].material.color = originalColors[i];
+        }
+    }
+
+    private void OnDrop()
+    {
+        if (isValidPosition) AnchorObject();
+        else ReturnToDock();
+        UpdateVisualColor();
+    }
+
+    private void AnchorObject()
+    {
+        isAnchored = true;
+        if (ARGameManager.Instance != null && ARGameManager.Instance.GamePlane != null)
+        {
+            transform.SetParent(ARGameManager.Instance.GamePlane.transform, true);
+            transform.localScale = gameScale; 
+
+            Vector3 pos = transform.localPosition;
+            pos.z = -0.1f; 
+            transform.localPosition = pos;
+            
+            if (transform.localRotation == Quaternion.identity) 
+            {
+                 transform.localRotation = Quaternion.Euler(0, 180, 0);
+            }
+        }
+    }
+
+    private void ReturnToDock()
+    {
+        isValidPosition = true;
+        isAnchored = false;
+        isRotationMode = false;
+        if (ActiveRotator == this) ActiveRotator = null; // Reset nếu đang xoay mà bị trả về
+        
+        if (dockParent != null) transform.SetParent(dockParent);
+            
+        transform.localPosition = originalDockPosition;
+        transform.localRotation = originalDockRotation;
+        transform.localScale = originalDockScale; 
+        
+        ResetColorOriginal();
+    }
+}
