@@ -3,7 +3,8 @@ using UnityEngine.UI;
 using TMPro;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq; 
+using System.Linq;
+using LabAR.Vehicle;
 
 namespace LabAR.AR
 {
@@ -32,6 +33,9 @@ namespace LabAR.AR
         [SerializeField] private Button startScanButton;
         [SerializeField] private GameObject dockContainer;
         [SerializeField] private TextMeshProUGUI instructionText;
+
+        [SerializeField] private CarController car;
+
         #endregion
 
         #region AR Components
@@ -74,6 +78,31 @@ namespace LabAR.AR
         private GameObject waterInstance;
         private Vector3 calculatedObjectScale;
         #endregion
+
+
+        public void StartPlaying()
+        {
+            if (car == null)
+            {
+                Debug.LogError("[ARGameManager] Missing CarController reference.");
+                return;
+            }
+
+            if (startPointInstance == null || endPointInstance == null)
+            {
+                Debug.LogError("[ARGameManager] Start/End not created yet. Click Setup first.");
+                return;
+            }
+
+            // Bắt buộc để CarController thắng đúng
+            endPointInstance.tag = "EndPoint";
+
+            currentPhase = GamePhase.Playing;
+
+            car.StartGame(startPointInstance.transform.position,
+                          endPointInstance.transform.position);
+        }
+
 
         void Awake()
         {

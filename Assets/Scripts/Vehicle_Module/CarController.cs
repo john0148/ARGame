@@ -2,6 +2,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
+using UnityEngine.SceneManagement;
+using System.Collections;
+
 
 namespace LabAR.Vehicle
 {
@@ -173,6 +176,11 @@ namespace LabAR.Vehicle
                 OnCarFell("Hit obstacle (trigger)");
                 return;
             }
+            if (other.CompareTag("Water"))
+            {
+                OnCarFell("Fell into water");
+                return;
+            }
         }
 
         #endregion
@@ -235,7 +243,8 @@ namespace LabAR.Vehicle
         {
 
             // Position slightly above ground
-            transform.position = startPos + Vector3.up * 0.5f;
+            transform.position = startPos + Vector3.up * 0.05f;
+
 
             // Face end point (horizontal)
             Vector3 direction = (endPos - startPos);
@@ -593,8 +602,9 @@ namespace LabAR.Vehicle
             }
 
             if (dustEffect != null) dustEffect.Stop();
+            ShowLoseAndRestart();
 
-            // TODO (Member C/UI): show lose panel
+
         }
 
         [SerializeField] private float minForwardProgressPerSec = 0.10f; // m/s theo hướng forward coi như còn tiến được
@@ -641,10 +651,49 @@ namespace LabAR.Vehicle
             }
 
             if (dustEffect != null) dustEffect.Stop();
+            ShowWinAndRestart();
 
-            // TODO (Member C/UI): show win panel
+
         }
         #endregion
+
+        [Header("Win/Lose UI + Restart")]
+        [SerializeField] private GameObject winPanel;
+        [SerializeField] private GameObject losePanel;
+        [SerializeField] private float restartDelay = 2.0f;
+        [SerializeField] private string sceneToReload = "ARScene";
+
+        private bool isEnding = false;
+
+
+        private void ShowWinAndRestart()
+        {
+            if (isEnding) return;
+            isEnding = true;
+
+            if (winPanel != null) winPanel.SetActive(true);
+            if (losePanel != null) losePanel.SetActive(false);
+
+            StartCoroutine(ReloadSceneAfterDelay());
+        }
+
+        private void ShowLoseAndRestart()
+        {
+            if (isEnding) return;
+            isEnding = true;
+
+            if (losePanel != null) losePanel.SetActive(true);
+            if (winPanel != null) winPanel.SetActive(false);
+
+            StartCoroutine(ReloadSceneAfterDelay());
+        }
+
+        private IEnumerator ReloadSceneAfterDelay()
+        {
+            yield return new WaitForSeconds(restartDelay);
+            SceneManager.LoadScene(sceneToReload);
+        }
+
 
         #region UI
         private void UpdateSpeedUI()
