@@ -275,7 +275,7 @@ namespace LabAR.AR
                 if (!string.IsNullOrEmpty(foundItem.id) && foundItem.prefab != null)
                 {
                     GameObject obj = Instantiate(foundItem.prefab, dockContainer.transform);
-                    obj.layer = LayerMask.NameToLayer("Drivable");
+                    SetLayerRecursively(obj, LayerMask.NameToLayer("Drivable"));
                     obj.transform.localPosition = slotPos + new Vector3(0, 0, -0.01f);
                     
                     // --- QUAN TRỌNG: Tự động tính toán Scale trước khi DraggableObject chạy ---
@@ -413,6 +413,14 @@ namespace LabAR.AR
             }
         }
 
+        private void SetLayerRecursively(GameObject obj, int layer)
+        {
+            if (obj == null) return;
+            obj.layer = layer;
+            foreach (Transform t in obj.transform)
+                SetLayerRecursively(t.gameObject, layer);
+        }
+
         private void CreateMapContent()
         {
             Transform parent = gamePlaneAnchor.transform;
@@ -431,6 +439,8 @@ namespace LabAR.AR
                 if (sc == null) sc = startPointInstance.AddComponent<SphereCollider>();
                 sc.radius = 0.5f;
                 sc.isTrigger = true;
+                SetLayerRecursively(startPointInstance, LayerMask.NameToLayer("Drivable"));
+
             }
 
             float endY = 0;

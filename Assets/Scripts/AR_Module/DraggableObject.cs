@@ -291,7 +291,7 @@ public class DraggableObject : MonoBehaviour
         // Xoay toàn màn hình: Không cần check Raycast
         float zRot = -delta.x * rotationSpeed;
         float xRot = delta.y * rotationSpeed;
-        transform.Rotate(xRot, 0, zRot, Space.Self);
+        transform.Rotate(xRot, 0, zRot, Space.World);
         CheckCollision();
     }
 
@@ -387,24 +387,37 @@ public class DraggableObject : MonoBehaviour
         UpdateVisualColor();
     }
 
+    private void SetLayerRecursively(GameObject root, int layer)
+    {
+        if (root == null) return;
+        root.layer = layer;
+        foreach (Transform child in root.transform)
+            SetLayerRecursively(child.gameObject, layer);
+    }
+
+
     private void AnchorObject()
     {
         isAnchored = true;
         if (ARGameManager.Instance != null && ARGameManager.Instance.GamePlane != null)
         {
             transform.SetParent(ARGameManager.Instance.GamePlane.transform, true);
-            transform.localScale = gameScale; 
+            transform.localScale = gameScale;
 
             Vector3 pos = transform.localPosition;
-            pos.z = -0.1f; 
+            pos.z = -0.1f;
             transform.localPosition = pos;
-            
-            if (transform.localRotation == Quaternion.identity) 
+
+            if (transform.localRotation == Quaternion.identity)
             {
-                 transform.localRotation = Quaternion.Euler(0, 180, 0);
+                transform.localRotation = Quaternion.Euler(0, 180, 0);
             }
+
+            // 🔽 DÒNG CẦN THÊM VÀO ĐÂY
+            SetLayerRecursively(gameObject, LayerMask.NameToLayer("Drivable"));
         }
     }
+
 
     private void ReturnToDock()
     {
