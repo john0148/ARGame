@@ -281,7 +281,7 @@ PrefabInstance:
       objectReference: {fileID: 1997599466}
     - target: {fileID: 8968070743421287193, guid: 83b9f7312898515408d47771c7cdd459, type: 3}
       propertyPath: m_RootOrder
-      value: 7
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 8968070743421287193, guid: 83b9f7312898515408d47771c7cdd459, type: 3}
       propertyPath: m_LocalScale.x
@@ -476,7 +476,7 @@ Transform:
   m_Children:
   - {fileID: 301948924}
   m_Father: {fileID: 0}
-  m_RootOrder: 4
+  m_RootOrder: 3
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &301948923
 GameObject:
@@ -799,7 +799,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 6
+  m_RootOrder: 5
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
@@ -868,6 +868,54 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!1 &682202299
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 682202301}
+  - component: {fileID: 682202300}
+  m_Layer: 0
+  m_Name: ObjectScanner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &682202300
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 682202299}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcd2fc848d12b6b4d81008b0d176c389, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  modelFileName: yolo26n_float16.tflite
+  detectionConfidenceThreshold: 0.5
+  iouThreshold: 0.45
+  useGPU: 0
+--- !u!4 &682202301
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 682202299}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.053105954, y: 8.255401, z: 23.045626}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 9
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &827199839
 GameObject:
   m_ObjectHideFlags: 0
@@ -1323,7 +1371,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 5
+  m_RootOrder: 4
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1004218467
 GameObject:
@@ -1652,6 +1700,15 @@ MonoBehaviour:
   instructionText: {fileID: 827199840}
   car: {fileID: 1814720504}
   arCamera: {fileID: 1294653358}
+  arCameraManager: {fileID: 0}
+  objectScanner: {fileID: 682202300}
+  useSimulatedScanning: 0
+  detectionsPerScan: 3
+  delayBetweenDetections: 0.3
+  confidenceThreshold: 0.5
+  readyColor: {r: 0.2, g: 0.8, b: 0.2, a: 1}
+  scanningColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  successColor: {r: 0.2, g: 0.6, b: 1, a: 1}
   startPrefab: {fileID: 8646285539883589831, guid: 8331d9f93088d1449809d4ceba3091d3, type: 3}
   endPrefab: {fileID: 3012005308109354348, guid: 12b1a2b376320ea4a829d7854de8b344, type: 3}
   availableItems:
@@ -1751,7 +1808,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 3
+  m_RootOrder: 8
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1286440725
 GameObject:
@@ -2776,7 +2833,7 @@ Transform:
   m_Children:
   - {fileID: 1654242387}
   m_Father: {fileID: 0}
-  m_RootOrder: 8
+  m_RootOrder: 7
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1889136308
 PrefabInstance:
