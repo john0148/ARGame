@@ -216,7 +216,7 @@ namespace LabAR.AR
             yield return new WaitForSeconds(1.0f);
             
             // --- GIẢ LẬP DANH SÁCH ---
-            List<string> detectedItems = new List<string>() { "spoon", "surfboard", "cup", "wine glass", "tennis racket" };
+            List<string> detectedItems = new List<string>() { "cat", "surfboard", "ruler", "book", "tennis racket" };
             
             OnAIDetectionFinished(detectedItems);
         }

@@ -289,9 +289,9 @@ public class DraggableObject : MonoBehaviour
     private void HandleRotationDrag(Vector2 delta)
     {
         // Xoay toàn màn hình: Không cần check Raycast
-        float zRot = -delta.x * rotationSpeed;
+        float yRot = -delta.x * rotationSpeed;
         float xRot = delta.y * rotationSpeed;
-        transform.Rotate(xRot, 0, zRot, Space.World);
+        transform.Rotate(xRot, yRot, 0, Space.World);
         CheckCollision();
     }
 

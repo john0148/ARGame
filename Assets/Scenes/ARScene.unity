@@ -38,7 +38,6 @@ RenderSettings:
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
   m_Sun: {fileID: 0}
-  m_IndirectSpecularColor: {r: 0.44657898, g: 0.4964133, b: 0.5748178, a: 1}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -864,6 +863,7 @@ Canvas:
   m_OverrideSorting: 0
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
   m_AdditionalShaderChannelsFlag: 25
   m_SortingLayerID: 0
   m_SortingOrder: 0
@@ -1107,6 +1107,7 @@ Canvas:
   m_OverrideSorting: 0
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
   m_AdditionalShaderChannelsFlag: 25
   m_SortingLayerID: 0
   m_SortingOrder: 0
@@ -1654,13 +1655,13 @@ MonoBehaviour:
   startPrefab: {fileID: 8646285539883589831, guid: 8331d9f93088d1449809d4ceba3091d3, type: 3}
   endPrefab: {fileID: 3012005308109354348, guid: 12b1a2b376320ea4a829d7854de8b344, type: 3}
   availableItems:
-  - id: Book
+  - id: book
     prefab: {fileID: 6962439376451013906, guid: 681b6bd34fa258a4fbccbd6a76fe09d1, type: 3}
-  - id: Ruler
+  - id: ruler
     prefab: {fileID: 1133075980059298244, guid: e5bad017cf4d753418c0487842c26309, type: 3}
-  - id: Bicycle
+  - id: bicycle
     prefab: {fileID: 7721958199466594765, guid: c72bcc2ab630f8d4e81beeb9584ffed9, type: 3}
-  - id: Motorcycle
+  - id: motorcycle
     prefab: {fileID: 8032245962087533814, guid: 616b947cded051f4299a657072bcd92b, type: 3}
   - id: airplane
     prefab: {fileID: 4452508080723757986, guid: 5c566ab2d3a1f2c4e99b217bcd5ac859, type: 3}
@@ -2170,7 +2171,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1454228061
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2703,7 +2704,7 @@ MonoBehaviour:
   carRigidbody: {fileID: 1814720506}
   carModel: {fileID: 1654242387}
   carCollider: {fileID: 1814720505}
-  baseSpeed: 3.5
+  baseSpeed: 0.04
   downhillBoostSpeed: 2.5
   turnSpeed: 80
   maxSlopeAngle: 45
