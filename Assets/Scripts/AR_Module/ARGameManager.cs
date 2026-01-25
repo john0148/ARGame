@@ -78,6 +78,23 @@ namespace LabAR.AR
         private GameObject waterInstance;
         private Vector3 calculatedObjectScale;
         #endregion
+        private Collider hitPlaneCollider;
+
+        private void CacheHitPlaneCollider()
+        {
+            if (hitPlane != null) hitPlaneCollider = hitPlane.GetComponent<Collider>();
+        }
+
+        public void SetHitPlaneForPlacement(bool enabled)
+        {
+            if (hitPlane == null) return;
+            if (hitPlaneCollider == null) CacheHitPlaneCollider();
+            if (hitPlaneCollider == null) return;
+
+            // enabled=true: đặt đồ, cần raycast hit plane
+            // enabled=false: chơi game, không cho xe collide với hitplane
+            hitPlaneCollider.enabled = enabled;
+        }
 
 
         public void StartPlaying()
@@ -98,6 +115,7 @@ namespace LabAR.AR
             endPointInstance.tag = "EndPoint";
 
             currentPhase = GamePhase.Playing;
+            SetHitPlaneForPlacement(false);
 
             car.StartGame(startPointInstance.transform.position,
                           endPointInstance.transform.position);
@@ -225,6 +243,8 @@ namespace LabAR.AR
         {
             currentPhase = GamePhase.PlacingObjects;
             if (startScanButton != null) startScanButton.gameObject.SetActive(false);
+            SetHitPlaneForPlacement(true);
+
             InitializePlacementPhase(items);
         }
 
@@ -380,12 +400,34 @@ namespace LabAR.AR
             gamePlaneAnchor.transform.localScale = Vector3.one;
             gamePlaneAnchor.layer = LayerMask.NameToLayer("Default");
 
+            /*// 2. HIT PLANE (GROUND for placement, XZ plane)
+            hitPlane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            hitPlane.name = "Hit_Plane";
+            hitPlane.transform.SetParent(gamePlaneAnchor.transform, false);
+            hitPlane.transform.localPosition = Vector3.zero;
+
+            // Nằm ngang: XZ là mặt phẳng, Y là độ dày
+            hitPlane.transform.localScale = new Vector3(2f, 0.02f, 1f);
+
+            // HitPlane chỉ dùng để raycast kéo thả, không cần render
+            var hitRenderer_1 = hitPlane.GetComponent<MeshRenderer>();
+            if (hitRenderer_1 != null) hitRenderer_1.enabled = false;
+
+            // Giữ collider để raycast được
+            var hitCol = hitPlane.GetComponent<Collider>();
+            if (hitCol != null) hitCol.isTrigger = false; // để raycast hit bình thường*/
+
+
             // 2. HIT PLANE
             hitPlane = GameObject.CreatePrimitive(PrimitiveType.Quad);
             hitPlane.name = "Hit_Plane";
             hitPlane.transform.SetParent(gamePlaneAnchor.transform, false);
             hitPlane.transform.localPosition = Vector3.zero;
             hitPlane.transform.localScale = new Vector3(2f, 1f, 1f);
+            /*hitPlane.layer = LayerMask.NameToLayer("Ignore Raycast");
+            var col = hitPlane.GetComponent<Collider>();
+            if (col != null) col.isTrigger = true; // hoặc tắt luôn collider nếu không cần physics*/
+
 
             MeshRenderer hitRenderer = hitPlane.GetComponent<MeshRenderer>();
             if (hitRenderer != null)

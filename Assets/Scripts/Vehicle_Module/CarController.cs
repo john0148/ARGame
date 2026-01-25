@@ -158,6 +158,9 @@ namespace LabAR.Vehicle
         private void OnCollisionEnter(Collision collision)
         {
             HandleCollision(collision);
+            Debug.Log("COLLIDE WITH: " + collision.gameObject.name +
+                          " layer=" + LayerMask.LayerToName(collision.gameObject.layer));
+
         }
 
         private void OnTriggerEnter(Collider other)
@@ -314,12 +317,31 @@ namespace LabAR.Vehicle
         #endregion
 
         #region Movement + Turning
-        private void ApplyForwardMovement()
+        /*private void ApplyForwardMovement()
         {
             // MovePosition gives stable physics movement without manually setting velocity spikes
             Vector3 forwardMovement = transform.forward * currentSpeed * Time.fixedDeltaTime;
             carRigidbody.MovePosition(carRigidbody.position + forwardMovement);
+        }*/
+
+        private void ApplyForwardMovement()
+        {
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;                 // nếu bạn muốn xe chỉ chạy ngang
+            fwd.Normalize();
+
+            Vector3 forwardMovement = fwd * currentSpeed * Time.fixedDeltaTime;
+            carRigidbody.MovePosition(carRigidbody.position + forwardMovement);
         }
+
+
+        /*private void ApplyForwardMovement()
+        {
+            Vector3 v = transform.forward * currentSpeed;
+            v.y = carRigidbody.velocity.y;
+            carRigidbody.velocity = v;
+        }*/
+
 
         private void ApplyTurning()
         {

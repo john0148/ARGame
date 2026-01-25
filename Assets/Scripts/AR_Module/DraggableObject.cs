@@ -364,6 +364,13 @@ public class DraggableObject : MonoBehaviour
                 localPoint.z = -0.1f;
 
                 transform.position = anchorTrans.TransformPoint(localPoint);
+                /* Vector3 localPoint = anchorTrans.InverseTransformPoint(hit.point);
+
+                 // Khóa Y để object nằm trên mặt sàn (tùy độ dày HitPlane)
+                 localPoint.y = 0.01f; // = 0.5 * thickness (0.02) để nằm đúng trên mặt
+
+                 transform.position = anchorTrans.TransformPoint(localPoint);*/
+
 
                 CheckCollision();
                 return;
@@ -450,15 +457,100 @@ public class DraggableObject : MonoBehaviour
             pos.z = -0.1f;
             transform.localPosition = pos;
 
+            /*Vector3 pos = transform.localPosition;
+            pos.y = 0.01f; // nằm trên sàn (tương ứng HitPlane thickness 0.02)
+            transform.localPosition = pos;
+            */
+
+            SetLayerRecursively(gameObject, LayerMask.NameToLayer("Drivable"));
+
+            var cols = GetComponentsInChildren<Collider>(true);
+            foreach (var c in cols)
+            {
+                c.isTrigger = false;   // trở thành collider vật lý thật
+                c.enabled = true;
+            }
+
+
+            if (transform.localRotation == Quaternion.identity)
+            {
+                transform.localRotation = Quaternion.Euler(0, 180, 0);
+            }
+            
+        }
+    }
+
+    /*private void AnchorObject()
+    {
+        isAnchored = true;
+        if (ARGameManager.Instance != null && ARGameManager.Instance.GamePlane != null)
+        {
+            transform.SetParent(ARGameManager.Instance.GamePlane.transform, true);
+            transform.localScale = gameScale;
+
+            // Ép road-piece nằm ngang
+            Vector3 e = transform.localEulerAngles;
+            e.x = 0f;
+            e.z = 0f;
+            transform.localEulerAngles = e;
+
+            Vector3 pos = transform.localPosition;
+            pos.z = -0.1f;
+            transform.localPosition = pos;
+
+            SetLayerRecursively(gameObject, LayerMask.NameToLayer("Drivable"));
+
+            // Tắt trigger và bật collider
+            var cols = GetComponentsInChildren<Collider>(true);
+            foreach (var c in cols)
+            {
+                c.isTrigger = false;
+                c.enabled = true;
+            }
+            // Bảo đảm scale không âm
+            Vector3 ls = transform.localScale;
+            ls.x = Mathf.Abs(ls.x);
+            ls.y = Mathf.Abs(ls.y);
+            ls.z = Mathf.Abs(ls.z);
+            transform.localScale = ls;
+
+
+            Renderer[] rends = GetComponentsInChildren<Renderer>();
+            if (rends.Length > 0)
+            {
+                Bounds b = rends[0].bounds;
+                foreach (var r in rends) b.Encapsulate(r.bounds);
+
+                BoxCollider bc = GetComponent<BoxCollider>();
+                if (bc == null) bc = gameObject.AddComponent<BoxCollider>();
+
+                Vector3 localCenter = transform.InverseTransformPoint(b.center);
+                Vector3 localSize = transform.InverseTransformVector(b.size);
+
+                // Ép mọi trục về dương để tránh collider méo
+                localSize = new Vector3(
+                    Mathf.Abs(localSize.x),
+                    Mathf.Abs(localSize.y),
+                    Mathf.Abs(localSize.z)
+                );
+
+                // Biến thành mặt đường mỏng
+                localSize.y = 0.05f;
+
+                bc.center = localCenter + Vector3.up * (localSize.y * 0.5f);
+                bc.size = localSize;
+            }
+
+
+
+
             if (transform.localRotation == Quaternion.identity)
             {
                 transform.localRotation = Quaternion.Euler(0, 180, 0);
             }
 
-            // 🔽 DÒNG CẦN THÊM VÀO ĐÂY
-            SetLayerRecursively(gameObject, LayerMask.NameToLayer("Drivable"));
         }
-    }
+    }*/
 
 
     private void ReturnToDock()
@@ -473,6 +565,12 @@ public class DraggableObject : MonoBehaviour
         transform.localPosition = originalDockPosition;
         transform.localRotation = originalDockRotation;
         transform.localScale = originalDockScale;
+        // Bật lại trigger khi ở dock (chỉ để click, không va chạm vật lý)
+        var cols = GetComponentsInChildren<Collider>(true);
+        foreach (var c in cols)
+        {
+            c.isTrigger = true;
+        }
 
         ResetColorOriginal();
     }
