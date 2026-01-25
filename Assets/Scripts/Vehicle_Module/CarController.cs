@@ -25,6 +25,9 @@ namespace LabAR.Vehicle
         [SerializeField] private Button leftButton;   // Optional: chỉ để kéo thả ref (không bắt buộc)
         [SerializeField] private Button rightButton;  // Optional
         [SerializeField] private TextMeshProUGUI speedText;
+        [SerializeField] private GameObject bottomPanel;
+        [SerializeField] private Button startScanButton;
+
         #endregion
 
         #region Car Components
@@ -761,7 +764,21 @@ namespace LabAR.Vehicle
         {
             if (isEnding) return;
             isEnding = true;
+            // 2. BẬT OBJECT CHA (BottomPanel)
+            if (bottomPanel != null)
+            {
+                bottomPanel.SetActive(false); // Khi cái này bật, SpeedText tự động hiện theo
+            }
 
+            // 3. Cập nhật chữ cho SpeedText (nếu cần)
+            if (speedText != null)
+            {
+                speedText.text = "Speed: 0.0 km/h";
+            }
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(true);
+            }
             if (winPanel != null) winPanel.SetActive(true);
             if (losePanel != null) losePanel.SetActive(false);
 
@@ -772,7 +789,22 @@ namespace LabAR.Vehicle
         {
             if (isEnding) return;
             isEnding = true;
+            
+            // 2. BẬT OBJECT CHA (BottomPanel)
+            if (bottomPanel != null)
+            {
+                bottomPanel.SetActive(false); // Khi cái này bật, SpeedText tự động hiện theo
+            }
 
+            // 3. Cập nhật chữ cho SpeedText (nếu cần)
+            if (speedText != null)
+            {
+                speedText.text = "Speed: 0.0 km/h";
+            }
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(true);
+            }
             if (losePanel != null) losePanel.SetActive(true);
             if (winPanel != null) winPanel.SetActive(false);
 

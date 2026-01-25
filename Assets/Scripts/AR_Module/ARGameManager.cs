@@ -33,6 +33,11 @@ namespace LabAR.AR
         [SerializeField] private Button startScanButton;
         [SerializeField] private GameObject dockContainer;
         [SerializeField] private TextMeshProUGUI instructionText;
+        [SerializeField] private Button GoButton;
+        [SerializeField] private GameObject bottomPanel;
+        [SerializeField] private TextMeshProUGUI SpeedText;
+
+
 
         [SerializeField] private CarController car;
 
@@ -110,6 +115,16 @@ namespace LabAR.AR
                 Debug.LogError("[ARGameManager] Start/End not created yet. Click Setup first.");
                 return;
             }
+            if (GoButton != null)
+            {
+                GoButton.gameObject.SetActive(false);
+            }
+
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(false);
+                startScanButton.GetComponentInChildren<TextMeshProUGUI>().text = "Choose Objects";
+            }
 
             // Bắt buộc để CarController thắng đúng
             endPointInstance.tag = "EndPoint";
@@ -142,6 +157,7 @@ namespace LabAR.AR
 
             if (startScanButton != null)
             {
+                startScanButton.gameObject.SetActive(false);
                 startScanButton.onClick.AddListener(OnScanButtonClicked);
                 RectTransform rt = startScanButton.GetComponent<RectTransform>();
                 if (rt != null) rt.sizeDelta *= 1.5f;
@@ -211,6 +227,18 @@ namespace LabAR.AR
             {
                 startScanButton.gameObject.SetActive(true);
                 startScanButton.GetComponentInChildren<TextMeshProUGUI>().text = "Scan Objects (AI)";
+            }
+            if(GoButton!= null)
+            {
+                GoButton.gameObject.SetActive(true);
+            }
+            if (bottomPanel != null)
+            {
+                bottomPanel.SetActive(true); // Khi cái này bật, SpeedText tự động hiện theo
+            }
+            if (SpeedText!= null)
+            {
+                SpeedText.gameObject.SetActive(true);
             }
         }
 

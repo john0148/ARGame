@@ -1728,6 +1728,9 @@ MonoBehaviour:
   startScanButton: {fileID: 870314401}
   dockContainer: {fileID: 897870750}
   instructionText: {fileID: 827199840}
+  GoButton: {fileID: 1575918195}
+  bottomPanel: {fileID: 1488366120}
+  SpeedText: {fileID: 1997599466}
   car: {fileID: 1393361406}
   arCamera: {fileID: 1294653358}
   startPrefab: {fileID: 8646285539883589831, guid: 8331d9f93088d1449809d4ceba3091d3, type: 3}
@@ -2346,11 +2349,13 @@ MonoBehaviour:
   leftButton: {fileID: 0}
   rightButton: {fileID: 0}
   speedText: {fileID: 1997599466}
+  bottomPanel: {fileID: 1488366120}
+  startScanButton: {fileID: 870314401}
   carRigidbody: {fileID: 1393361408}
   carModel: {fileID: 885182237}
   carCollider: {fileID: 1393361407}
-  baseSpeed: 0.6
-  downhillBoostSpeed: 0.6
+  baseSpeed: 0.43
+  downhillBoostSpeed: 0.65
   turnSpeed: 80
   maxSlopeAngle: 45
   groundRayDistance: 2
@@ -2580,7 +2585,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1488366121
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2663,7 +2668,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1575918194
 RectTransform:
   m_ObjectHideFlags: 0
