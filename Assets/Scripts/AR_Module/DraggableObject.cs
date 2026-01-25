@@ -11,29 +11,30 @@ public class DraggableObject : MonoBehaviour
     private bool isAnchored = false;
     private bool isDragging = false;
     private bool isValidPosition = true;
-    
+
     // --- MODE CONTROL ---
     [Header("Interaction Settings")]
-    [SerializeField] private bool isRotationMode = false; 
-    [SerializeField] private float rotationSpeed = 0.5f;  
-    [SerializeField] private float autoRotationSpeed = 50f; 
-    [SerializeField] private Color rotationModeColor = Color.yellow; 
+    [SerializeField] private bool isRotationMode = false;
+    [SerializeField] private float rotationSpeed = 0.5f;
+    [SerializeField] private float autoRotationSpeed = 50f;
+    [SerializeField] private Color rotationModeColor = Color.yellow;
     [SerializeField] private Color errorColor = new Color(1f, 0f, 0f, 0.5f);
 
     // --- DOCK DATA ---
     private Vector3 originalDockPosition;
     private Quaternion originalDockRotation;
-    private Vector3 originalDockScale; 
+    private Vector3 originalDockScale;
     private Transform dockParent;
 
-    private Vector3 draggingScale; 
+    private Vector2 lastMousePosition;
+    private Vector3 draggingScale;
     private Vector3 gameScale = Vector3.one;
-    
+
     private float lastTapTime = 0f;
     private float doubleTapDelay = 0.3f;
 
     private Camera cam;
-    
+
     private Renderer[] renderers;
     private Color[] originalColors;
 
@@ -41,14 +42,14 @@ public class DraggableObject : MonoBehaviour
     {
         cam = Camera.main;
         dockParent = transform.parent;
-        
-        CenterMeshPivot(); 
+
+        CenterMeshPivot();
 
         originalDockPosition = transform.localPosition;
         originalDockScale = transform.localScale;
-        
+
         // Fix lỗi siêu nhỏ khi kéo
-        draggingScale = originalDockScale * 4.0f; 
+        draggingScale = originalDockScale * 4.0f;
 
         // --- BƯỚC 1: TĂNG KÍCH THƯỚC VA CHẠM (FIX KHÓ BẤM) ---
         EnsureClickableCollider();
@@ -107,7 +108,7 @@ public class DraggableObject : MonoBehaviour
         // Tăng độ dày tối thiểu lên 0.08 (8cm) - Gần bằng kích thước ô Dock
         // Điều này giúp người dùng bấm vào khoảng không xung quanh vật (trong dock) vẫn ăn.
         Vector3 s = boxCol.size;
-        float clickPadding = 0.08f; 
+        float clickPadding = 0.08f;
         if (s.x < clickPadding) s.x = clickPadding;
         if (s.y < clickPadding) s.y = clickPadding;
         if (s.z < clickPadding) s.z = clickPadding;
@@ -136,22 +137,22 @@ public class DraggableObject : MonoBehaviour
     {
         Bounds totalBounds = new Bounds(transform.position, Vector3.zero);
         Renderer[] allRenderers = GetComponentsInChildren<Renderer>();
-        
+
         if (allRenderers.Length > 0)
         {
             totalBounds = allRenderers[0].bounds;
-            for(int i=1; i<allRenderers.Length; i++) totalBounds.Encapsulate(allRenderers[i].bounds);
+            for (int i = 1; i < allRenderers.Length; i++) totalBounds.Encapsulate(allRenderers[i].bounds);
         }
-        
+
         if (transform.localScale.x == 0) return;
 
         float currentMaxDim = Mathf.Max(totalBounds.size.x, totalBounds.size.y, totalBounds.size.z);
-        float rawSize = currentMaxDim / transform.localScale.x; 
+        float rawSize = currentMaxDim / transform.localScale.x;
 
         if (rawSize > 0)
         {
             float factor = sizeInMeters / rawSize;
-            this.gameScale = new Vector3(factor, factor, factor); 
+            this.gameScale = new Vector3(factor, factor, factor);
         }
         else
         {
@@ -176,57 +177,102 @@ public class DraggableObject : MonoBehaviour
 
     private void HandleInput()
     {
-        if (Input.touchCount == 0) return;
-        Touch touch = Input.GetTouch(0);
+        // 1. KHAI BÁO BIẾN CHUNG (Sẽ chứa dữ liệu dù là Touch hay Mouse)
+        TouchPhase phase = TouchPhase.Canceled;
+        Vector2 inputPosition = Vector2.zero;
+        Vector2 inputDelta = Vector2.zero;
+
+        // 2. LOGIC NHẬN DIỆN INPUT
+        if (Input.touchCount > 0)
+        {
+            // --- TRƯỜNG HỢP: ĐIỆN THOẠI (TOUCH) ---
+            Touch touch = Input.GetTouch(0);
+            phase = touch.phase;
+            inputPosition = touch.position;
+            inputDelta = touch.deltaPosition;
+        }
+        else if (Input.GetMouseButton(0) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonUp(0))
+        {
+            // --- TRƯỜNG HỢP: MÁY TÍNH (MOUSE) ---
+            inputPosition = Input.mousePosition;
+
+            // Tự tính Delta (Hiện tại - Quá khứ)
+            if (Input.GetMouseButtonDown(0))
+            {
+                phase = TouchPhase.Began;
+                lastMousePosition = inputPosition; // Reset vị trí cũ khi mới bấm
+                inputDelta = Vector2.zero;
+            }
+            else if (Input.GetMouseButtonUp(0))
+            {
+                phase = TouchPhase.Ended;
+                inputDelta = inputPosition - lastMousePosition;
+            }
+            else // Đang giữ chuột (GetMouseButton)
+            {
+                phase = TouchPhase.Moved;
+                inputDelta = inputPosition - lastMousePosition;
+                // Nếu chuột ko di chuyển thì delta = 0 -> coi như đứng yên
+                if (inputDelta.sqrMagnitude < 0.1f) phase = TouchPhase.Stationary;
+            }
+
+            // Cập nhật vị trí cũ cho frame sau
+            lastMousePosition = inputPosition;
+        }
+        else
+        {
+            // Không có input nào -> Thoát
+            return;
+        }
+
+        // ---------------------------------------------------------
+        // TỪ ĐÂY TRỞ XUỐNG: LOGIC XỬ LÝ KHÔNG ĐỔI
+        // (Chỉ thay 'touch' bằng các biến 'phase', 'inputPosition', 'inputDelta')
+        // ---------------------------------------------------------
 
         // --- LOGIC 1: NẾU ĐANG CÓ VẬT XOAY (Global Rotation) ---
         if (ActiveRotator != null)
         {
-            // Nếu tôi là vật đang xoay -> Tôi nhận mọi input xoay từ màn hình
             if (ActiveRotator == this)
             {
-                if (touch.phase == TouchPhase.Moved)
+                if (phase == TouchPhase.Moved)
                 {
-                    HandleRotationDrag(touch.deltaPosition);
+                    HandleRotationDrag(inputDelta); // Dùng biến inputDelta
                 }
-                else if (touch.phase == TouchPhase.Began)
+                else if (phase == TouchPhase.Began)
                 {
-                    // Check Double Tap để thoát chế độ xoay
-                    // Vẫn cần raycast để biết có bấm trúng mình không (để tắt)
-                    Ray rayCheck = cam.ScreenPointToRay(touch.position);
+                    Ray rayCheck = cam.ScreenPointToRay(inputPosition); // Dùng inputPosition
                     RaycastHit hitCheck;
                     if (Physics.Raycast(rayCheck, out hitCheck))
                     {
                         if (hitCheck.transform == this.transform || hitCheck.transform.IsChildOf(this.transform))
                         {
-                             CheckDoubleTapForExit();
+                            CheckDoubleTapForExit();
                         }
                     }
                 }
-                else if (touch.phase == TouchPhase.Ended)
+                else if (phase == TouchPhase.Ended)
                 {
-                    CheckCollision(); // Check lại màu đỏ/vàng khi thả tay
+                    CheckCollision();
                 }
             }
-            // Nếu có vật khác đang xoay -> Tôi (vật khác) nằm im, không nhận input
             return;
         }
 
-        // --- LOGIC 2: KHÔNG CÓ AI XOAY -> XỬ LÝ KÉO THẢ BÌNH THƯỜNG ---
-        Ray ray = cam.ScreenPointToRay(touch.position);
+        // --- LOGIC 2: KÉO THẢ BÌNH THƯỜNG ---
+        Ray ray = cam.ScreenPointToRay(inputPosition); // Dùng inputPosition
 
-        if (touch.phase == TouchPhase.Began)
+        if (phase == TouchPhase.Began)
         {
             RaycastHit hit;
             if (Physics.Raycast(ray, out hit))
             {
                 if (hit.transform == this.transform || hit.transform.IsChildOf(this.transform))
                 {
-                    if (isAnchored) 
+                    if (isAnchored)
                     {
-                        // Đã dán tường -> Check double tap để vào Rotation Mode
                         CheckDoubleTapForExit();
-                        if (!isRotationMode) // Nếu không vào mode xoay thì là kéo
+                        if (!isRotationMode)
                         {
                             isDragging = true;
                             OnPickUp();
@@ -234,33 +280,29 @@ public class DraggableObject : MonoBehaviour
                     }
                     else
                     {
-                        // Đang ở Dock -> Bấm là dính luôn ("Nhảy ra")
                         isDragging = true;
                         OnPickUp();
-                        
-                        // Cập nhật vị trí ngay lập tức theo ngón tay (không chờ Moved)
-                        DragOnPlane(ray); 
+                        DragOnPlane(ray);
                     }
                 }
             }
         }
-        else if (touch.phase == TouchPhase.Moved && isDragging)
+        else if (phase == TouchPhase.Moved && isDragging)
         {
             DragOnPlane(ray);
         }
-        else if ((touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled) && isDragging)
+        else if ((phase == TouchPhase.Ended || phase == TouchPhase.Canceled) && isDragging)
         {
             isDragging = false;
             OnDrop();
         }
     }
-
     private void CheckDoubleTapForExit()
     {
         if (Time.time - lastTapTime < doubleTapDelay)
         {
             ToggleRotationMode();
-            lastTapTime = 0; 
+            lastTapTime = 0;
         }
         else
         {
@@ -271,7 +313,7 @@ public class DraggableObject : MonoBehaviour
     private void ToggleRotationMode()
     {
         isRotationMode = !isRotationMode;
-        
+
         if (isRotationMode)
         {
             // Bật chế độ xoay -> Chiếm quyền điều khiển
@@ -282,7 +324,7 @@ public class DraggableObject : MonoBehaviour
         {
             // Tắt chế độ xoay -> Trả quyền
             if (ActiveRotator == this) ActiveRotator = null;
-            CheckCollision(); 
+            CheckCollision();
         }
     }
 
@@ -298,11 +340,11 @@ public class DraggableObject : MonoBehaviour
     private void OnPickUp()
     {
         transform.SetParent(null);
-        
+
         if (!isAnchored)
         {
-            transform.localScale = draggingScale; 
-            transform.rotation = Quaternion.Euler(0, 180, 0); 
+            transform.localScale = draggingScale;
+            transform.rotation = Quaternion.Euler(0, 180, 0);
         }
 
         CheckCollision();
@@ -311,18 +353,18 @@ public class DraggableObject : MonoBehaviour
     private void DragOnPlane(Ray ray)
     {
         RaycastHit[] hits = Physics.RaycastAll(ray, 100f);
-        
+
         foreach (RaycastHit hit in hits)
         {
             if (hit.collider.gameObject.name == "Hit_Plane")
             {
-                Transform anchorTrans = hit.collider.transform.parent; 
+                Transform anchorTrans = hit.collider.transform.parent;
                 Vector3 localPoint = anchorTrans.InverseTransformPoint(hit.point);
-                
-                localPoint.z = -0.1f; 
+
+                localPoint.z = -0.1f;
 
                 transform.position = anchorTrans.TransformPoint(localPoint);
-                
+
                 CheckCollision();
                 return;
             }
@@ -333,31 +375,31 @@ public class DraggableObject : MonoBehaviour
     {
         isValidPosition = true;
         Collider myCol = GetComponentInChildren<Collider>();
-        
+
         if (myCol != null)
         {
             Collider[] hits = Physics.OverlapBox(myCol.bounds.center, myCol.bounds.extents * 0.95f, Quaternion.identity);
-            
+
             foreach (var h in hits)
             {
-                if (h.transform.IsChildOf(transform)) continue; 
-                
-                if (h.CompareTag("StartPoint")) 
+                if (h.transform.IsChildOf(transform)) continue;
+
+                if (h.CompareTag("StartPoint"))
                 {
                     isValidPosition = false;
                     break;
                 }
             }
         }
-        
+
         UpdateVisualColor();
     }
 
     private void UpdateVisualColor()
     {
-        if (!isValidPosition) SetColorOverlayCustom(errorColor); 
+        if (!isValidPosition) SetColorOverlayCustom(errorColor);
         else if (isRotationMode) SetColorOverlayCustom(rotationModeColor);
-        else ResetColorOriginal(); 
+        else ResetColorOriginal();
     }
 
     private void SetColorOverlayCustom(Color color)
@@ -425,13 +467,13 @@ public class DraggableObject : MonoBehaviour
         isAnchored = false;
         isRotationMode = false;
         if (ActiveRotator == this) ActiveRotator = null; // Reset nếu đang xoay mà bị trả về
-        
+
         if (dockParent != null) transform.SetParent(dockParent);
-            
+
         transform.localPosition = originalDockPosition;
         transform.localRotation = originalDockRotation;
-        transform.localScale = originalDockScale; 
-        
+        transform.localScale = originalDockScale;
+
         ResetColorOriginal();
     }
 }
