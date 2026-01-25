@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 3302766091954165926}
   - component: {fileID: 2693079258444382782}
   - component: {fileID: -9195338946583723818}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: StartPointPrefab
   m_TagString: StartPoint
   m_Icon: {fileID: 0}
@@ -92,7 +92,7 @@ SphereCollider:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8646285539883589831}
   m_Material: {fileID: 0}
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 1
