@@ -572,7 +572,7 @@ namespace LabAR.AR
             
             yield return new WaitForSeconds(1.5f);
             
-            string[] fakeObjects = { "book", "keyboard", "cell phone", "spoon", "surfboard" };
+            string[] fakeObjects = { "book", "ruler", "snowboard", "spoon", "surfboard" };
             int randomCount = Random.Range(1, 3);
             
             for (int i = 0; i < randomCount; i++)
@@ -590,7 +590,18 @@ namespace LabAR.AR
                 instructionText.gameObject.SetActive(false);
             
             isScanning = false;
-            UpdateButtonState(ButtonState.Success);
+            // UpdateButtonState(ButtonState.Success);
+            List<string> validItems = FilterValidLabels(detectedLabels.ToList());
+
+            if (validItems.Count > 0)
+            {
+                OnAIDetectionFinished(validItems);
+            }
+            else
+            {
+                UpdateStatusText("Simulated objects detected but no Prefabs assigned in Inspector!");
+                Debug.LogWarning("[ARGameManager] Simulation found items but FilterValidLabels returned 0. Check 'Available Items' list.");
+            }
         }
 
         private IEnumerator HideMessageAfterDelay(float delay)
