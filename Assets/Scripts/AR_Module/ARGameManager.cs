@@ -59,7 +59,7 @@ namespace LabAR.AR
         [SerializeField] private ObjectScanner objectScanner;
         
         [Tooltip("Enable simulated scanning for testing")]
-        [SerializeField] private bool useSimulatedScanning = false;
+        [SerializeField] private bool useSimulatedScanning = true;
         
         [Tooltip("How many times to run detection per scan (1-10)")]
         [SerializeField] private int detectionsPerScan = 3;
@@ -562,35 +562,85 @@ namespace LabAR.AR
             return validLabels;
         }
 
+        // private IEnumerator SimulateSingleScan()
+        // {
+        //     isScanning = true;
+        //     totalScansCount++;
+            
+        //     UpdateButtonState(ButtonState.Scanning);
+        //     UpdateStatusText($"Simulating scan...");
+            
+        //     yield return new WaitForSeconds(1.5f);
+            
+        //     string[] fakeObjects = { "book", "ruler", "snowboard", "spoon", "surfboard" };
+        //     int randomCount = Random.Range(1, 3);
+            
+        //     for (int i = 0; i < randomCount; i++)
+        //     {
+        //         string randomObject = fakeObjects[Random.Range(0, fakeObjects.Length)];
+        //         detectedLabels.Add(randomObject);
+        //     }
+            
+        //     UpdateButtonState(ButtonState.Success);
+        //     UpdateStatusText($"Found {randomCount} objects\n\nTotal: {detectedLabels.Count}\n\n{GetDetectedObjectsList()}");
+            
+        //     yield return new WaitForSeconds(1.5f);
+            
+        //     if (instructionText != null)
+        //         instructionText.gameObject.SetActive(false);
+            
+        //     isScanning = false;
+        //     // UpdateButtonState(ButtonState.Success);
+        //     List<string> validItems = FilterValidLabels(detectedLabels.ToList());
+
+        //     if (validItems.Count > 0)
+        //     {
+        //         OnAIDetectionFinished(validItems);
+        //     }
+        //     else
+        //     {
+        //         UpdateStatusText("Simulated objects detected but no Prefabs assigned in Inspector!");
+        //         Debug.LogWarning("[ARGameManager] Simulation found items but FilterValidLabels returned 0. Check 'Available Items' list.");
+        //     }
+        // }
+
         private IEnumerator SimulateSingleScan()
         {
             isScanning = true;
-            totalScansCount++;
-            
+            totalScansCount++; // Lần 1: count = 1. Lần 2: count = 2...
+
             UpdateButtonState(ButtonState.Scanning);
-            UpdateStatusText($"Simulating scan...");
-            
+            UpdateStatusText($"Scan...");
+
             yield return new WaitForSeconds(1.5f);
+
+            // --- LOGIC MỚI: LẤY TUẦN TỰ THEO THỨ TỰ QUÉT ---
+            string[] fakeObjects = { "book", "ruler", "spoon", "handbag", "suitcase" };
+
+            // totalScansCount bắt đầu từ 1, nên trừ 1 để lấy index 0 cho lần đầu
+            // Dùng toán tử % để quay vòng nếu số lần scan vượt quá độ dài mảng
+            int index = (totalScansCount - 1) % fakeObjects.Length;
             
-            string[] fakeObjects = { "book", "ruler", "snowboard", "spoon", "surfboard" };
-            int randomCount = Random.Range(1, 3);
-            
-            for (int i = 0; i < randomCount; i++)
+            string selectedObject = fakeObjects[index];
+
+            // Chỉ thêm đúng 1 object này vào hashset
+            if (!detectedLabels.Contains(selectedObject))
             {
-                string randomObject = fakeObjects[Random.Range(0, fakeObjects.Length)];
-                detectedLabels.Add(randomObject);
+                detectedLabels.Add(selectedObject);
             }
-            
+            // ------------------------------------------------
+
             UpdateButtonState(ButtonState.Success);
-            UpdateStatusText($"Found {randomCount} objects\n\nTotal: {detectedLabels.Count}\n\n{GetDetectedObjectsList()}");
-            
+            UpdateStatusText($"Found: {selectedObject}\n\nTotal collection: {detectedLabels.Count}\n\n{GetDetectedObjectsList()}");
+
             yield return new WaitForSeconds(1.5f);
-            
+
             if (instructionText != null)
                 instructionText.gameObject.SetActive(false);
-            
+
             isScanning = false;
-            // UpdateButtonState(ButtonState.Success);
+
+            // --- LOGIC CHUYỂN SANG ĐẶT VẬT (GIỮ NGUYÊN) ---
             List<string> validItems = FilterValidLabels(detectedLabels.ToList());
 
             if (validItems.Count > 0)
@@ -599,8 +649,9 @@ namespace LabAR.AR
             }
             else
             {
-                UpdateStatusText("Simulated objects detected but no Prefabs assigned in Inspector!");
-                Debug.LogWarning("[ARGameManager] Simulation found items but FilterValidLabels returned 0. Check 'Available Items' list.");
+                // Thông báo lỗi cụ thể hơn để dễ debug
+                // UpdateStatusText($"Simulated '{selectedObject}' but no Prefab assigned for ID: {selectedObject}!");
+                Debug.LogWarning($"[ARGameManager] Simulation found '{selectedObject}' but check 'Available Items' in Inspector. Make sure ID matches exactly.");
             }
         }
 

@@ -1702,7 +1702,7 @@ MonoBehaviour:
   arCamera: {fileID: 1294653358}
   arCameraManager: {fileID: 0}
   objectScanner: {fileID: 682202300}
-  useSimulatedScanning: 0
+  useSimulatedScanning: 1
   detectionsPerScan: 3
   delayBetweenDetections: 0.3
   confidenceThreshold: 0.5
