@@ -373,7 +373,23 @@ namespace LabAR.AR
                 instructionText.gameObject.SetActive(false);
 
             isScanning = false;
-            UpdateButtonState(detectedLabels.Count > 0 ? ButtonState.Success : ButtonState.Ready);
+            
+            List<string> validItems = FilterValidLabels(detectedLabels.ToList());
+
+            if (validItems.Count > 0)
+            {
+                // Nếu có vật thể hợp lệ -> Chuyển sang phase đặt vật
+                OnAIDetectionFinished(validItems);
+            }
+            else
+            {
+                // Nếu không detect được gì hoặc vật detect không có trong kho -> Cho phép scan lại
+                UpdateButtonState(ButtonState.Ready);
+                if (detectedLabels.Count > 0)
+                {
+                    UpdateStatusText("Objects detected but not supported in this map.");
+                }
+            }
 
             Debug.Log($"[ARGameManager] Button re-enabled");
         }
@@ -597,10 +613,13 @@ namespace LabAR.AR
             currentPhase = GamePhase.PlacingObjects;
             
             if (startScanButton != null)
-                startScanButton.gameObject.SetActive(false);
+            {
+                startScanButton.gameObject.SetActive(true);
+                var btnText = startScanButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (btnText != null) btnText.text = "+ Scan More";
+            }
             
-            UpdateStatusText($"Loaded {validLabels.Count} objects!\n\nLook at map to place them");
-            StartCoroutine(HideMessageAfterDelay(2f));
+            UpdateStatusText($"Collection: {validLabels.Count} items.\nDrag to map or Scan more.");
             
             InitializePlacementPhase(validLabels);
         }
