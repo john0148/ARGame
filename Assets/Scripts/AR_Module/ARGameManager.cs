@@ -718,7 +718,7 @@ namespace LabAR.AR
             }
             
             UpdateStatusText($"Collection: {validLabels.Count} items.\nDrag to map or Scan more.");
-            
+            SetHitPlaneForPlacement(true);
             InitializePlacementPhase(validLabels);
         }
         #endregion
@@ -909,15 +909,6 @@ namespace LabAR.AR
             List<string> detectedItems = new List<string>() { "cat", "surfboard", "ruler", "book", "tennis racket" };
             
             OnAIDetectionFinished(detectedItems);
-        }
-
-        public void OnAIDetectionFinished(List<string> items)
-        {
-            currentPhase = GamePhase.PlacingObjects;
-            if (startScanButton != null) startScanButton.gameObject.SetActive(false);
-            SetHitPlaneForPlacement(true);
-
-            InitializePlacementPhase(items);
         }
 
         private void InitializePlacementPhase(List<string> itemsToPlace)
