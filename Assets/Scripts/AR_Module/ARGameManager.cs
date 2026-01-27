@@ -247,27 +247,7 @@ namespace LabAR.AR
         }
 
         #region Setup Phase
-        public void OnSetupButtonClicked()
-        {
-            if (currentPhase != GamePhase.SetupMap) return;
 
-            CreateGamePlane();
-            CreateMapContent();
-            CalculateTargetSizeInMeters();
-
-            setupButton.gameObject.SetActive(false);
-            currentPhase = GamePhase.Scanning;
-
-            if (startScanButton != null)
-            {
-                startScanButton.gameObject.SetActive(true);
-                UpdateButtonAppearance(ButtonState.Ready);
-                
-                var buttonText = startScanButton.GetComponentInChildren<TextMeshProUGUI>();
-                if (buttonText != null)
-                    buttonText.text = "Scan Objects (AI)";
-            }
-        }
 
         private void CalculateTargetSizeInMeters()
         {
@@ -855,7 +835,6 @@ namespace LabAR.AR
             if (localDir.x > 0.2f) return "Look Right →";
             return "Find the Map";
         }
-
         public void OnSetupButtonClicked()
         {
             if (currentPhase != GamePhase.SetupMap) return;
@@ -870,7 +849,11 @@ namespace LabAR.AR
             if (startScanButton != null)
             {
                 startScanButton.gameObject.SetActive(true);
-                startScanButton.GetComponentInChildren<TextMeshProUGUI>().text = "Scan Objects (AI)";
+                UpdateButtonAppearance(ButtonState.Ready);
+
+                var buttonText = startScanButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (buttonText != null)
+                    buttonText.text = "Scan Objects (AI)";
             }
             if(GoButton!= null)
             {
@@ -886,19 +869,9 @@ namespace LabAR.AR
             }
         }
 
-        private void CalculateTargetSizeInMeters()
-        {
-            if (startPointInstance == null || endPointInstance == null) return;
-            float distance = Vector3.Distance(startPointInstance.transform.position, endPointInstance.transform.position);
-            float totalLength = distance * 1.2f;
-            float targetObjectSizeInMeters = totalLength / 5f;
-            this.calculatedObjectScale = new Vector3(targetObjectSizeInMeters, 0, 0);
-        }
 
-        public void OnScanButtonClicked()
-        {
-            StartCoroutine(SimulateKhaiScanning());
-        }
+        
+
 
         private IEnumerator SimulateKhaiScanning()
         {
@@ -911,79 +884,7 @@ namespace LabAR.AR
             OnAIDetectionFinished(detectedItems);
         }
 
-        private void InitializePlacementPhase(List<string> itemsToPlace)
-        {
-            if (dockContainer != null)
-            {
-                dockContainer.transform.localPosition = new Vector3(0, -0.1f, 0.4f);
-                SpawnDockObjects(itemsToPlace);
-                dockContainer.SetActive(false);
-            }
-        }
 
-        private void SpawnDockObjects(List<string> items)
-        {
-            foreach (Transform child in dockContainer.transform) Destroy(child.gameObject);
-
-            float slotWidth = 0.06f;
-            float gap = 0.01f;
-            float totalStep = slotWidth + gap;
-            float startX = -((items.Count - 1) * totalStep) / 2;
-
-            for (int i = 0; i < items.Count; i++)
-            {
-                string itemType = items[i];
-                Vector3 slotPos = new Vector3(startX + (i * totalStep), 0, 0);
-
-                // 1. Slot Background
-                GameObject slotBg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                slotBg.name = $"Slot_Bg_{i}";
-                slotBg.transform.SetParent(dockContainer.transform);
-                slotBg.transform.localPosition = slotPos;
-                slotBg.transform.localScale = new Vector3(slotWidth, slotWidth, 1);
-
-                if (slotBg.GetComponent<Collider>()) Destroy(slotBg.GetComponent<Collider>());
-
-                Renderer bgRenderer = slotBg.GetComponent<Renderer>();
-                if (bgRenderer != null)
-                {
-                    Material slotMat = new Material(Shader.Find("Sprites/Default"));
-                    slotMat.color = new Color(0, 0, 0, 0.5f);
-                    bgRenderer.material = slotMat;
-                }
-
-                // 2. Tìm Item & Spawn
-                ItemDefinition foundItem = availableItems.Find(x => x.id == itemType);
-
-                if (!string.IsNullOrEmpty(foundItem.id) && foundItem.prefab != null)
-                {
-                    GameObject obj = Instantiate(foundItem.prefab, dockContainer.transform);
-                    SetLayerRecursively(obj, LayerMask.NameToLayer("Drivable"));
-                    obj.transform.localPosition = slotPos + new Vector3(0, 0, -0.01f);
-                    
-                    // --- QUAN TRỌNG: Tự động tính toán Scale trước khi DraggableObject chạy ---
-                    if (useAutoFit)
-                    {
-                        AutoOrientAndFit(obj, slotWidth);
-                    }
-                    else
-                    {
-                        obj.transform.localRotation = Quaternion.identity;
-                    }
-                    // -----------------------------
-
-                    DraggableObject dragScript = obj.GetComponent<DraggableObject>();
-                    if (dragScript != null)
-                    {
-                        dragScript.SetTargetSizeInMeters(calculatedObjectScale.x);
-                    }
-                }
-                else
-                {
-                    Debug.LogWarning($"Không tìm thấy Prefab: {itemType}");
-                }
-            }
-        }
 
         // --- HÀM THẦN THÁNH: AUTO ORIENT & SCALE (Đã nâng cấp) ---
         private void AutoOrientAndFit(GameObject obj, float maxSlotSize)

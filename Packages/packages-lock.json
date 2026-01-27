@@ -16,7 +16,7 @@
       }
     },
     "com.unity.burst": {
-      "version": "1.8.18",
+      "version": "1.8.12",
       "depth": 1,
       "source": "registry",
       "dependencies": {
