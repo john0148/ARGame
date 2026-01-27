@@ -25,6 +25,9 @@ namespace LabAR.Vehicle
         [SerializeField] private Button leftButton;   // Optional: chỉ để kéo thả ref (không bắt buộc)
         [SerializeField] private Button rightButton;  // Optional
         [SerializeField] private TextMeshProUGUI speedText;
+        [SerializeField] private GameObject bottomPanel;
+        [SerializeField] private Button startScanButton;
+
         #endregion
 
         #region Car Components
@@ -157,7 +160,15 @@ namespace LabAR.Vehicle
 
         private void OnCollisionEnter(Collision collision)
         {
+            if (collision.gameObject.CompareTag("EndPoint"))
+            {
+                OnReachedEnd();
+                return;
+            }
             HandleCollision(collision);
+            Debug.Log("COLLIDE WITH: " + collision.gameObject.name +
+                          " layer=" + LayerMask.LayerToName(collision.gameObject.layer));
+
         }
 
         private void OnTriggerEnter(Collider other)
@@ -239,7 +250,7 @@ namespace LabAR.Vehicle
         /// Called by Member C when player clicks GO button.
         /// Places car at start, faces end, resets states.
         /// </summary>
-        public void StartGame(Vector3 startPos, Vector3 endPos)
+/*        public void StartGame(Vector3 startPos, Vector3 endPos)
         {
 
             // Position slightly above ground
@@ -251,6 +262,12 @@ namespace LabAR.Vehicle
             direction.y = 0f;
             if (direction.sqrMagnitude > 0.0001f)
                 transform.forward = direction.normalized;
+
+            Vector3 dir = (endPos - startPos); dir.y = 0;
+            Vector3 targetDir = dir.normalized;
+
+            Debug.Log("Angle to target = " + Vector3.Angle(transform.forward, targetDir));
+
 
             startPosition = startPos;
             hasStartPosition = true;
@@ -286,6 +303,62 @@ namespace LabAR.Vehicle
             if (dustEffect != null) dustEffect.Play();
 
             Debug.Log("[CarController] Game started! Drive to End Point.");
+        }*/
+
+        public void StartGame(Vector3 startPos, Vector3 endPos)
+        {
+            // 1. Đặt vị trí xuất phát (nâng lên 1 chút để không kẹt sàn)
+            Vector3 spawnPos = startPos + Vector3.up * 0.05f;
+            carRigidbody.position = spawnPos;
+            transform.position = spawnPos;
+
+            // 2. Tính hướng từ Start -> End
+            Vector3 direction = (endPos - startPos);
+            direction.y = 0f; // Chỉ lấy hướng ngang mặt đất
+
+            // [DEBUG] Vẽ đường màu đỏ nối từ Start đến End để kiểm tra
+            Debug.DrawLine(startPos, endPos, Color.red, 10f);
+
+            // 3. Xoay xe hướng về đích
+            if (direction.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRotation = Quaternion.LookRotation(direction.normalized);
+
+                // QUAN TRỌNG: Gán rotation cho Rigidbody để vật lý nhận diện ngay lập tức
+                carRigidbody.rotation = targetRotation;
+                transform.rotation = targetRotation;
+            }
+
+            // 4. Lưu vị trí & Reset trạng thái
+            startPosition = startPos;
+            hasStartPosition = true;
+
+            carRigidbody.isKinematic = false;
+            carRigidbody.velocity = Vector3.zero;
+            carRigidbody.angularVelocity = Vector3.zero;
+
+            // Reset các biến trạng thái game
+            currentSpeed = baseSpeed;
+            isGameStarted = true;
+            hasReachedEnd = false;
+            hasFallen = false;
+
+            // Reset các biến điều khiển
+            isTurningLeft = false;
+            isTurningRight = false;
+
+            // Reset các biến check kẹt/rơi
+            lastPosition = carRigidbody.position;
+            stuckTimer = 0f;
+            isAirborne = false;
+            wasGrounded = false;
+            peakY = transform.position.y;
+            isGrounded = false;
+            groundedTimer = 0f;
+
+            if (dustEffect != null) dustEffect.Play();
+
+            Debug.Log($"[CarController] StartGame! Dir: {direction.normalized} | Start: {startPos} | End: {endPos}");
         }
 
         /// <summary>
@@ -314,12 +387,33 @@ namespace LabAR.Vehicle
         #endregion
 
         #region Movement + Turning
-        private void ApplyForwardMovement()
+        /*private void ApplyForwardMovement()
         {
             // MovePosition gives stable physics movement without manually setting velocity spikes
             Vector3 forwardMovement = transform.forward * currentSpeed * Time.fixedDeltaTime;
             carRigidbody.MovePosition(carRigidbody.position + forwardMovement);
+        }*/
+
+        private void ApplyForwardMovement()
+        {
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;                 // nếu bạn muốn xe chỉ chạy ngang
+            fwd.Normalize();
+
+            Vector3 forwardMovement = fwd * currentSpeed * Time.fixedDeltaTime;
+            Debug.Log($"fwd={transform.forward}  worldFwd={Vector3.forward}");
+            carRigidbody.MovePosition(carRigidbody.position + forwardMovement);
         }
+
+
+
+        /*private void ApplyForwardMovement()
+        {
+            Vector3 v = transform.forward * currentSpeed;
+            v.y = carRigidbody.velocity.y;
+            carRigidbody.velocity = v;
+        }*/
+
 
         private void ApplyTurning()
         {
@@ -670,7 +764,21 @@ namespace LabAR.Vehicle
         {
             if (isEnding) return;
             isEnding = true;
+            // 2. BẬT OBJECT CHA (BottomPanel)
+            if (bottomPanel != null)
+            {
+                bottomPanel.SetActive(false); // Khi cái này bật, SpeedText tự động hiện theo
+            }
 
+            // 3. Cập nhật chữ cho SpeedText (nếu cần)
+            if (speedText != null)
+            {
+                speedText.text = "Speed: 0.0 km/h";
+            }
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(true);
+            }
             if (winPanel != null) winPanel.SetActive(true);
             if (losePanel != null) losePanel.SetActive(false);
 
@@ -681,7 +789,22 @@ namespace LabAR.Vehicle
         {
             if (isEnding) return;
             isEnding = true;
+            
+            // 2. BẬT OBJECT CHA (BottomPanel)
+            if (bottomPanel != null)
+            {
+                bottomPanel.SetActive(false); // Khi cái này bật, SpeedText tự động hiện theo
+            }
 
+            // 3. Cập nhật chữ cho SpeedText (nếu cần)
+            if (speedText != null)
+            {
+                speedText.text = "Speed: 0.0 km/h";
+            }
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(true);
+            }
             if (losePanel != null) losePanel.SetActive(true);
             if (winPanel != null) winPanel.SetActive(false);
 

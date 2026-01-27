@@ -42,6 +42,12 @@ namespace LabAR.AR
         [SerializeField] private Button startScanButton;
         [SerializeField] private GameObject dockContainer;
         [SerializeField] private TextMeshProUGUI instructionText;
+        [SerializeField] private Button GoButton;
+        [SerializeField] private GameObject bottomPanel;
+        [SerializeField] private TextMeshProUGUI SpeedText;
+
+
+
         [SerializeField] private CarController car;
         #endregion
 
@@ -115,6 +121,24 @@ namespace LabAR.AR
         private Texture2D cameraTexture;
         private bool isCameraTextureReady = false;
         #endregion
+        private Collider hitPlaneCollider;
+
+        private void CacheHitPlaneCollider()
+        {
+            if (hitPlane != null) hitPlaneCollider = hitPlane.GetComponent<Collider>();
+        }
+
+        public void SetHitPlaneForPlacement(bool enabled)
+        {
+            if (hitPlane == null) return;
+            if (hitPlaneCollider == null) CacheHitPlaneCollider();
+            if (hitPlaneCollider == null) return;
+
+            // enabled=true: đặt đồ, cần raycast hit plane
+            // enabled=false: chơi game, không cho xe collide với hitplane
+            hitPlaneCollider.enabled = enabled;
+        }
+
 
         public void StartPlaying()
         {
@@ -129,9 +153,20 @@ namespace LabAR.AR
                 Debug.LogError("[ARGameManager] Start/End not created yet.");
                 return;
             }
+            if (GoButton != null)
+            {
+                GoButton.gameObject.SetActive(false);
+            }
+
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(false);
+                startScanButton.GetComponentInChildren<TextMeshProUGUI>().text = "Choose Objects";
+            }
 
             endPointInstance.tag = "EndPoint";
             currentPhase = GamePhase.Playing;
+            SetHitPlaneForPlacement(false);
 
             car.StartGame(startPointInstance.transform.position,
                           endPointInstance.transform.position);
@@ -174,6 +209,7 @@ namespace LabAR.AR
 
             if (startScanButton != null)
             {
+                startScanButton.gameObject.SetActive(false);
                 startScanButton.onClick.AddListener(OnScanButtonClicked);
                 RectTransform rt = startScanButton.GetComponent<RectTransform>();
                 if (rt != null) rt.sizeDelta *= 1.5f;
@@ -820,6 +856,209 @@ namespace LabAR.AR
             return "Find the Map";
         }
 
+        public void OnSetupButtonClicked()
+        {
+            if (currentPhase != GamePhase.SetupMap) return;
+
+            CreateGamePlane();
+            CreateMapContent();
+            CalculateTargetSizeInMeters();
+
+            setupButton.gameObject.SetActive(false);
+            currentPhase = GamePhase.Scanning;
+
+            if (startScanButton != null)
+            {
+                startScanButton.gameObject.SetActive(true);
+                startScanButton.GetComponentInChildren<TextMeshProUGUI>().text = "Scan Objects (AI)";
+            }
+            if(GoButton!= null)
+            {
+                GoButton.gameObject.SetActive(true);
+            }
+            if (bottomPanel != null)
+            {
+                bottomPanel.SetActive(true); // Khi cái này bật, SpeedText tự động hiện theo
+            }
+            if (SpeedText!= null)
+            {
+                SpeedText.gameObject.SetActive(true);
+            }
+        }
+
+        private void CalculateTargetSizeInMeters()
+        {
+            if (startPointInstance == null || endPointInstance == null) return;
+            float distance = Vector3.Distance(startPointInstance.transform.position, endPointInstance.transform.position);
+            float totalLength = distance * 1.2f;
+            float targetObjectSizeInMeters = totalLength / 5f;
+            this.calculatedObjectScale = new Vector3(targetObjectSizeInMeters, 0, 0);
+        }
+
+        public void OnScanButtonClicked()
+        {
+            StartCoroutine(SimulateKhaiScanning());
+        }
+
+        private IEnumerator SimulateKhaiScanning()
+        {
+            if (startScanButton != null) startScanButton.interactable = false;
+            yield return new WaitForSeconds(1.0f);
+            
+            // --- GIẢ LẬP DANH SÁCH ---
+            List<string> detectedItems = new List<string>() { "cat", "surfboard", "ruler", "book", "tennis racket" };
+            
+            OnAIDetectionFinished(detectedItems);
+        }
+
+        public void OnAIDetectionFinished(List<string> items)
+        {
+            currentPhase = GamePhase.PlacingObjects;
+            if (startScanButton != null) startScanButton.gameObject.SetActive(false);
+            SetHitPlaneForPlacement(true);
+
+            InitializePlacementPhase(items);
+        }
+
+        private void InitializePlacementPhase(List<string> itemsToPlace)
+        {
+            if (dockContainer != null)
+            {
+                dockContainer.transform.localPosition = new Vector3(0, -0.1f, 0.4f);
+                SpawnDockObjects(itemsToPlace);
+                dockContainer.SetActive(false);
+            }
+        }
+
+        private void SpawnDockObjects(List<string> items)
+        {
+            foreach (Transform child in dockContainer.transform) Destroy(child.gameObject);
+
+            float slotWidth = 0.06f;
+            float gap = 0.01f;
+            float totalStep = slotWidth + gap;
+            float startX = -((items.Count - 1) * totalStep) / 2;
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                string itemType = items[i];
+                Vector3 slotPos = new Vector3(startX + (i * totalStep), 0, 0);
+
+                // 1. Slot Background
+                GameObject slotBg = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                slotBg.name = $"Slot_Bg_{i}";
+                slotBg.transform.SetParent(dockContainer.transform);
+                slotBg.transform.localPosition = slotPos;
+                slotBg.transform.localScale = new Vector3(slotWidth, slotWidth, 1);
+
+                if (slotBg.GetComponent<Collider>()) Destroy(slotBg.GetComponent<Collider>());
+
+                Renderer bgRenderer = slotBg.GetComponent<Renderer>();
+                if (bgRenderer != null)
+                {
+                    Material slotMat = new Material(Shader.Find("Sprites/Default"));
+                    slotMat.color = new Color(0, 0, 0, 0.5f);
+                    bgRenderer.material = slotMat;
+                }
+
+                // 2. Tìm Item & Spawn
+                ItemDefinition foundItem = availableItems.Find(x => x.id == itemType);
+
+                if (!string.IsNullOrEmpty(foundItem.id) && foundItem.prefab != null)
+                {
+                    GameObject obj = Instantiate(foundItem.prefab, dockContainer.transform);
+                    SetLayerRecursively(obj, LayerMask.NameToLayer("Drivable"));
+                    obj.transform.localPosition = slotPos + new Vector3(0, 0, -0.01f);
+                    
+                    // --- QUAN TRỌNG: Tự động tính toán Scale trước khi DraggableObject chạy ---
+                    if (useAutoFit)
+                    {
+                        AutoOrientAndFit(obj, slotWidth);
+                    }
+                    else
+                    {
+                        obj.transform.localRotation = Quaternion.identity;
+                    }
+                    // -----------------------------
+
+                    DraggableObject dragScript = obj.GetComponent<DraggableObject>();
+                    if (dragScript != null)
+                    {
+                        dragScript.SetTargetSizeInMeters(calculatedObjectScale.x);
+                    }
+                }
+                else
+                {
+                    Debug.LogWarning($"Không tìm thấy Prefab: {itemType}");
+                }
+            }
+        }
+
+        // --- HÀM THẦN THÁNH: AUTO ORIENT & SCALE (Đã nâng cấp) ---
+        private void AutoOrientAndFit(GameObject obj, float maxSlotSize)
+        {
+            // B1. Reset về gốc để đo cho chuẩn
+            obj.transform.localRotation = Quaternion.identity;
+            obj.transform.localScale = Vector3.one;
+
+            // B2. Lấy Bounds của toàn bộ object (bao gồm tất cả con cái)
+            // Khởi tạo bounds tại vị trí của object
+            Bounds b = new Bounds(obj.transform.position, Vector3.zero);
+            Renderer[] renderers = obj.GetComponentsInChildren<Renderer>();
+            
+            if (renderers.Length > 0)
+            {
+                b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+            }
+            else
+            {
+                return; // Không có gì để render thì thôi
+            }
+            
+            Vector3 size = b.size;
+
+            // B3. Phân loại 3 cạnh: Dài nhất (Max), Trung bình (Mid), Ngắn nhất (Min)
+            var dims = new List<(float val, Vector3 axis)>()
+            {
+                (size.x, Vector3.right),
+                (size.y, Vector3.up),
+                (size.z, Vector3.forward)
+            };
+
+            // Sắp xếp giảm dần
+            dims.Sort((a, b) => b.val.CompareTo(a.val));
+
+            Vector3 maxAxisLocal = dims[0].axis; 
+            Vector3 midAxisLocal = dims[1].axis; 
+
+            // B4. Tính toán góc xoay
+            Quaternion rotToUp = Quaternion.FromToRotation(maxAxisLocal, Vector3.up);
+            
+            // Xoay vector mid theo rotToUp để biết hướng mới của nó
+            Vector3 midAxisAfterRot1 = rotToUp * midAxisLocal;
+            Quaternion rotToRight = Quaternion.FromToRotation(midAxisAfterRot1, Vector3.right);
+
+            // Tổng hợp 2 lần xoay
+            Quaternion finalRotation = rotToRight * rotToUp;
+            obj.transform.localRotation = finalRotation;
+
+            // B5. Scale cho vừa lỗ (Fit to Slot)
+            // Lấy kích thước dài nhất của vật thể (bất kể nó đang quay hướng nào)
+            float maxDimensionLength = dims[0].val; 
+            
+            if (maxDimensionLength > 0)
+            {
+                // Tính toán sao cho cạnh dài nhất của vật chỉ chiếm (slotFillRatio) của ô chứa
+                float targetSize = maxSlotSize * slotFillRatio;
+                float factor = targetSize / maxDimensionLength;
+                
+                // Áp dụng scale đồng nhất
+                obj.transform.localScale = Vector3.one * factor;
+            }
+        }
+
+        // --- SINGLE PLANE SETUP (HIT PLANE & VISUAL PLANE) ---
         private void CreateGamePlane()
         {
             Vector3 spawnPos = arCamera.transform.position + arCamera.transform.forward * 1.5f;
@@ -831,10 +1070,32 @@ namespace LabAR.AR
             gamePlaneAnchor.transform.rotation = spawnRot;
             gamePlaneAnchor.layer = LayerMask.NameToLayer("Default");
 
+            /*// 2. HIT PLANE (GROUND for placement, XZ plane)
+            hitPlane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            hitPlane.name = "Hit_Plane";
+            hitPlane.transform.SetParent(gamePlaneAnchor.transform, false);
+            hitPlane.transform.localPosition = Vector3.zero;
+
+            // Nằm ngang: XZ là mặt phẳng, Y là độ dày
+            hitPlane.transform.localScale = new Vector3(2f, 0.02f, 1f);
+
+            // HitPlane chỉ dùng để raycast kéo thả, không cần render
+            var hitRenderer_1 = hitPlane.GetComponent<MeshRenderer>();
+            if (hitRenderer_1 != null) hitRenderer_1.enabled = false;
+
+            // Giữ collider để raycast được
+            var hitCol = hitPlane.GetComponent<Collider>();
+            if (hitCol != null) hitCol.isTrigger = false; // để raycast hit bình thường*/
+
+
             hitPlane = GameObject.CreatePrimitive(PrimitiveType.Quad);
             hitPlane.name = "Hit_Plane";
             hitPlane.transform.SetParent(gamePlaneAnchor.transform, false);
             hitPlane.transform.localScale = new Vector3(2f, 1f, 1f);
+            /*hitPlane.layer = LayerMask.NameToLayer("Ignore Raycast");
+            var col = hitPlane.GetComponent<Collider>();
+            if (col != null) col.isTrigger = true; // hoặc tắt luôn collider nếu không cần physics*/
+
 
             MeshRenderer hitRenderer = hitPlane.GetComponent<MeshRenderer>();
             if (hitRenderer != null)
