@@ -5,29 +5,21 @@ using TMPro;
 using UnityEngine.SceneManagement;
 using System.Collections;
 
-
 namespace LabAR.Vehicle
 {
     /// <summary>
-    /// Vehicle Module - Physics-based car controller (Refactor theo README)
-    /// - Constant forward speed (baseSpeed)
-    /// - Downhill boost (+downhillBoostSpeed when moving downhill)
-    /// - Turn controls via UI buttons (TurnLeft/TurnRight with press & hold)
-    /// - Slope detection: if slopeAngle > maxSlopeAngle => fall/lose
-    /// - Fall distance detection: if car falls below startPosition by threshold => lose
-    /// - EndPoint trigger => win
-    /// - StartGame(startPos, endPos) for integration (Member C)
+    /// Vehicle Module - Physics-based car controller
+    /// Đã cập nhật: Hiển thị lý do thua cụ thể lên UI (Lose Reason Text).
     /// </summary>
     public class CarController : MonoBehaviour
     {
         #region UI References - MEMBER B
         [Header("UI References - MEMBER B")]
-        [SerializeField] private Button leftButton;   // Optional: chỉ để kéo thả ref (không bắt buộc)
+        [SerializeField] private Button leftButton;   // Optional
         [SerializeField] private Button rightButton;  // Optional
         [SerializeField] private TextMeshProUGUI speedText;
         [SerializeField] private GameObject bottomPanel;
         [SerializeField] private Button startScanButton;
-
         #endregion
 
         #region Car Components
@@ -51,8 +43,7 @@ namespace LabAR.Vehicle
         [SerializeField] private float fallDistanceThreshold = 3f;    // meters below startPosition => fall
         [SerializeField] private LayerMask groundMask;
 
-
-        [Header("Rigidbody Defaults (recommended)")]
+        [Header("Rigidbody Defaults")]
         [SerializeField] private float mass = 10f;
         [SerializeField] private float drag = 0.5f;
         [SerializeField] private float angularDrag = 0.5f;
@@ -85,7 +76,6 @@ namespace LabAR.Vehicle
         private bool isAirborne = false;
         private float peakY = 0f;
 
-
         #region State
         private bool isTurningLeft = false;
         private bool isTurningRight = false;
@@ -96,7 +86,6 @@ namespace LabAR.Vehicle
         [SerializeField] private float stuckSpeedThreshold = 0.05f; // m/s coi như đứng yên
         [SerializeField] private float stuckTimeToLose = 2.0f;       // đứng yên 2s => thua
 
-
         private bool isGameStarted = false;
         private bool hasReachedEnd = false;
         private bool hasFallen = false;
@@ -105,33 +94,22 @@ namespace LabAR.Vehicle
         private Vector3 startPosition;
         #endregion
 
+        #region Win/Lose UI + Restart
+        [Header("Win/Lose UI + Restart")]
+        [SerializeField] private GameObject winPanel;
+        [SerializeField] private GameObject losePanel;
+        // --- MỚI THÊM: Biến Text để hiện lý do thua ---
+        [SerializeField] private TextMeshProUGUI loseReasonText; 
+        [SerializeField] private float restartDelay = 2.0f;
+        [SerializeField] private string sceneToReload = "ARScene";
+        private bool isEnding = false;
+        #endregion
+
         #region Unity Lifecycle
         private void Awake()
         {
             InitializeCar();
         }
-
-        /*private void FixedUpdate()
-        {
-            if (!isGameStarted || hasReachedEnd || hasFallen)
-                return;
-
-            // 1) slope & speed (also can trigger fall if too steep)
-            CheckSlopeAndApplySpeed();
-
-            // 2) always move forward
-            ApplyForwardMovement();
-
-            // 3) turning (hold-to-turn)
-            ApplyTurning();
-
-            //
-            CheckStuck();
-
-
-            // 4) fall distance detection
-            CheckFallDistance();
-        }*/
 
         private void FixedUpdate()
         {
@@ -148,10 +126,8 @@ namespace LabAR.Vehicle
             ApplyTurning();
 
             CheckStuck();
-            //CheckFallDistance();
             CheckAirDropFall();
         }
-
 
         private void Update()
         {
@@ -168,7 +144,6 @@ namespace LabAR.Vehicle
             HandleCollision(collision);
             Debug.Log("COLLIDE WITH: " + collision.gameObject.name +
                           " layer=" + LayerMask.LayerToName(collision.gameObject.layer));
-
         }
 
         private void OnTriggerEnter(Collider other)
@@ -184,16 +159,15 @@ namespace LabAR.Vehicle
 
             if (other.CompareTag("Obstacle"))
             {
-                OnCarFell("Hit obstacle (trigger)");
+                OnCarFell("Hit obstacle!");
                 return;
             }
             if (other.CompareTag("Water"))
             {
-                OnCarFell("Fell into water");
+                OnCarFell("Fell into water!");
                 return;
             }
         }
-
         #endregion
 
         #region Initialization
@@ -206,7 +180,7 @@ namespace LabAR.Vehicle
                     carRigidbody = gameObject.AddComponent<Rigidbody>();
             }
 
-            // Recommended settings (README)
+            // Recommended settings
             carRigidbody.useGravity = true;
             carRigidbody.mass = mass;
             carRigidbody.drag = drag;
@@ -217,7 +191,6 @@ namespace LabAR.Vehicle
             // Prevent flipping
             carRigidbody.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
-            // Ensure collider exists (optional)
             if (carCollider == null)
             {
                 carCollider = GetComponentInChildren<Collider>();
@@ -226,84 +199,17 @@ namespace LabAR.Vehicle
         #endregion
 
         #region Public API (UI + Integration)
-        /// <summary>
-        /// EventTrigger PointerDown/Up calls this.
-        /// PointerDown => TurnLeft(true)
-        /// PointerUp   => TurnLeft(false)
-        /// </summary>
         public void TurnLeft(bool isPressed)
         {
             isTurningLeft = isPressed;
             if (isPressed) isTurningRight = false; // optional priority rule
         }
 
-        /// <summary>
-        /// EventTrigger PointerDown/Up calls this.
-        /// </summary>
         public void TurnRight(bool isPressed)
         {
             isTurningRight = isPressed;
             if (isPressed) isTurningLeft = false; // optional priority rule
         }
-
-        /// <summary>
-        /// Called by Member C when player clicks GO button.
-        /// Places car at start, faces end, resets states.
-        /// </summary>
-/*        public void StartGame(Vector3 startPos, Vector3 endPos)
-        {
-
-            // Position slightly above ground
-            transform.position = startPos + Vector3.up * 0.05f;
-
-
-            // Face end point (horizontal)
-            Vector3 direction = (endPos - startPos);
-            direction.y = 0f;
-            if (direction.sqrMagnitude > 0.0001f)
-                transform.forward = direction.normalized;
-
-            Vector3 dir = (endPos - startPos); dir.y = 0;
-            Vector3 targetDir = dir.normalized;
-
-            Debug.Log("Angle to target = " + Vector3.Angle(transform.forward, targetDir));
-
-
-            startPosition = startPos;
-            hasStartPosition = true;
-
-
-            // Reset physics
-            carRigidbody.isKinematic = false;
-            carRigidbody.velocity = Vector3.zero;
-            carRigidbody.angularVelocity = Vector3.zero;
-
-            // Reset state
-            currentSpeed = baseSpeed;
-            isGameStarted = true;
-            hasReachedEnd = false;
-            hasFallen = false;
-
-            isTurningLeft = false;
-            isTurningRight = false;
-            lastPosition = carRigidbody.position;
-            stuckTimer = 0f;
-            hasLastGround = false;
-            lastGroundCollider = null;
-            lastGroundNormal = Vector3.up;
-
-            isGrounded = false;
-            groundedTimer = 0f;
-
-            isAirborne = false;
-            wasGrounded = false;
-            peakY = transform.position.y;
-
-
-            if (dustEffect != null) dustEffect.Play();
-
-            Debug.Log("[CarController] Game started! Drive to End Point.");
-        }*/
 
         public void StartGame(Vector3 startPos, Vector3 endPos)
         {
@@ -323,8 +229,6 @@ namespace LabAR.Vehicle
             if (direction.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(direction.normalized);
-
-                // QUAN TRỌNG: Gán rotation cho Rigidbody để vật lý nhận diện ngay lập tức
                 carRigidbody.rotation = targetRotation;
                 transform.rotation = targetRotation;
             }
@@ -361,9 +265,6 @@ namespace LabAR.Vehicle
             Debug.Log($"[CarController] StartGame! Dir: {direction.normalized} | Start: {startPos} | End: {endPos}");
         }
 
-        /// <summary>
-        /// Optional external stop (e.g., UI restart flow).
-        /// </summary>
         public void StopGame()
         {
             isGameStarted = false;
@@ -387,13 +288,6 @@ namespace LabAR.Vehicle
         #endregion
 
         #region Movement + Turning
-        /*private void ApplyForwardMovement()
-        {
-            // MovePosition gives stable physics movement without manually setting velocity spikes
-            Vector3 forwardMovement = transform.forward * currentSpeed * Time.fixedDeltaTime;
-            carRigidbody.MovePosition(carRigidbody.position + forwardMovement);
-        }*/
-
         private void ApplyForwardMovement()
         {
             Vector3 fwd = transform.forward;
@@ -401,23 +295,11 @@ namespace LabAR.Vehicle
             fwd.Normalize();
 
             Vector3 forwardMovement = fwd * currentSpeed * Time.fixedDeltaTime;
-            Debug.Log($"fwd={transform.forward}  worldFwd={Vector3.forward}");
             carRigidbody.MovePosition(carRigidbody.position + forwardMovement);
         }
 
-
-
-        /*private void ApplyForwardMovement()
-        {
-            Vector3 v = transform.forward * currentSpeed;
-            v.y = carRigidbody.velocity.y;
-            carRigidbody.velocity = v;
-        }*/
-
-
         private void ApplyTurning()
         {
-            // If both pressed, choose none (or apply last priority). Here: if both => no turning.
             if (isTurningLeft && isTurningRight)
                 return;
 
@@ -456,7 +338,7 @@ namespace LabAR.Vehicle
         }
         #endregion
 
-        #region Slope + Fall
+        #region Slope + Fall + Stuck
 
         private void CheckAirDropFall()
         {
@@ -478,7 +360,6 @@ namespace LabAR.Vehicle
 
                     isAirborne = false;
                 }
-
                 wasGrounded = true;
                 return;
             }
@@ -499,7 +380,6 @@ namespace LabAR.Vehicle
             wasGrounded = false;
         }
 
-
         private bool TryGetGround(out RaycastHit hit)
         {
             Vector3 rayOrigin = transform.position + Vector3.up * 0.1f;
@@ -512,44 +392,6 @@ namespace LabAR.Vehicle
 
             return true;
         }
-
-        /*private void CheckSurfaceTransitionAngle()
-        {
-            if (!TryGetGround(out RaycastHit hit))
-                return;
-
-            Collider currentCollider = hit.collider;
-            Vector3 currentNormal = hit.normal;
-
-            if (!hasLastGround)
-            {
-                hasLastGround = true;
-                lastGroundCollider = currentCollider;
-                lastGroundNormal = currentNormal;
-                return;
-            }
-
-            // Nếu bắt đầu đứng lên object khác
-            if (currentCollider != lastGroundCollider)
-            {
-                float transitionAngle = Vector3.Angle(lastGroundNormal, currentNormal);
-
-                if (transitionAngle > maxTransitionAngle + transitionEpsilon)
-                {
-                    OnCarFell($"Surface change too sharp: {transitionAngle:F1}° (limit {maxTransitionAngle:F0}°) | {lastGroundCollider.name} -> {currentCollider.name}");
-                    return;
-                }
-
-                // Cập nhật surface mới làm “object cũ” cho lần sau
-                lastGroundCollider = currentCollider;
-                lastGroundNormal = currentNormal;
-            }
-            else
-            {
-                // Cùng 1 object: cập nhật normal để lần chuyển object lấy “normal mới nhất”
-                lastGroundNormal = currentNormal;
-            }
-        }*/
 
         private void CheckSurfaceTransitionAngle()
         {
@@ -604,7 +446,7 @@ namespace LabAR.Vehicle
 
                 if (transitionAngle > maxTransitionAngle + transitionEpsilon)
                 {
-                    OnCarFell($"Surface change too sharp: {transitionAngle:F1}° (limit {maxTransitionAngle:F0}°) | {lastGroundCollider.name} -> {currentCollider.name}");
+                    OnCarFell($"Surface change too sharp: {transitionAngle:F1}°");
                     return;
                 }
 
@@ -617,37 +459,6 @@ namespace LabAR.Vehicle
                 lastGroundNormal = currentNormal;
             }
         }
-
-
-
-        /*private void CheckSlopeAndApplySpeed()
-        {
-            RaycastHit hit;
-            Vector3 rayOrigin = transform.position + Vector3.up * 0.1f; // tiny offset to reduce self-hit issues
-
-            if (!Physics.Raycast(rayOrigin, Vector3.down, out hit, groundRayDistance, groundMask))
-            {
-                currentSpeed = baseSpeed;
-                return;
-            }
-
-            Vector3 groundNormal = hit.normal;
-            float slopeAngle = Vector3.Angle(groundNormal, Vector3.up);
-
-            // Too steep -> fall immediately
-            if (slopeAngle > maxSlopeAngle)
-            {
-                OnCarFell($"Slope too steep: {slopeAngle:F1}°");
-                return;
-            }
-
-            // Determine downhill vs not
-            // Project car forward onto slope plane to get "slope forward direction"
-            Vector3 slopeForward = Vector3.ProjectOnPlane(transform.forward, groundNormal).normalized;
-
-            bool isDownhill = slopeForward.y < -0.1f;
-            currentSpeed = isDownhill ? (baseSpeed + downhillBoostSpeed) : baseSpeed;
-        }*/
 
         private void UpdateSpeedFromSlopeOnly()
         {
@@ -664,11 +475,9 @@ namespace LabAR.Vehicle
             currentSpeed = isDownhill ? (baseSpeed + downhillBoostSpeed) : baseSpeed;
         }
 
-
         private void CheckFallDistance()
         {
             if (!hasStartPosition) return;
-
 
             float fallDistance = startPosition.y - transform.position.y;
             if (fallDistance > fallDistanceThreshold)
@@ -677,6 +486,35 @@ namespace LabAR.Vehicle
             }
         }
 
+        [SerializeField] private float minForwardProgressPerSec = 0.10f; // m/s theo hướng forward coi như còn tiến được
+
+        private void CheckStuck()
+        {
+            Vector3 delta = carRigidbody.position - lastPosition;
+
+            // chỉ đo component tiến về phía trước (dọc hướng xe)
+            float forwardProgress = Vector3.Dot(delta, transform.forward); // mét / tick
+            float forwardSpeed = forwardProgress / Time.fixedDeltaTime;    // m/s
+
+            if (forwardSpeed < minForwardProgressPerSec)
+            {
+                stuckTimer += Time.fixedDeltaTime;
+                if (stuckTimer >= stuckTimeToLose)
+                    OnCarFell($"Stuck for {stuckTimer:F1}s");
+            }
+            else
+            {
+                stuckTimer = 0f;
+            }
+
+            lastPosition = carRigidbody.position;
+        }
+
+        #endregion
+
+        #region Game Over Logic
+
+        // --- CẬP NHẬT: Nhận lý do thua và hiển thị ---
         private void OnCarFell(string reason)
         {
             if (hasFallen)
@@ -696,38 +534,11 @@ namespace LabAR.Vehicle
             }
 
             if (dustEffect != null) dustEffect.Stop();
-            ShowLoseAndRestart();
-
-
+            
+            // Truyền lý do vào hàm UI
+            ShowLoseAndRestart(reason);
         }
 
-        [SerializeField] private float minForwardProgressPerSec = 0.10f; // m/s theo hướng forward coi như còn tiến được
-
-        private void CheckStuck()
-        {
-            Vector3 delta = carRigidbody.position - lastPosition;
-
-            // chỉ đo component tiến về phía trước (dọc hướng xe)
-            float forwardProgress = Vector3.Dot(delta, transform.forward); // mét / tick
-            float forwardSpeed = forwardProgress / Time.fixedDeltaTime;    // m/s
-
-            if (forwardSpeed < minForwardProgressPerSec)
-            {
-                stuckTimer += Time.fixedDeltaTime;
-                if (stuckTimer >= stuckTimeToLose)
-                    OnCarFell($"Stuck (no forward progress) for {stuckTimer:F1}s");
-            }
-            else
-            {
-                stuckTimer = 0f;
-            }
-
-            lastPosition = carRigidbody.position;
-        }
-
-        #endregion
-
-        #region Win
         private void OnReachedEnd()
         {
             if (hasReachedEnd)
@@ -746,65 +557,43 @@ namespace LabAR.Vehicle
 
             if (dustEffect != null) dustEffect.Stop();
             ShowWinAndRestart();
-
-
         }
-        #endregion
-
-        [Header("Win/Lose UI + Restart")]
-        [SerializeField] private GameObject winPanel;
-        [SerializeField] private GameObject losePanel;
-        [SerializeField] private float restartDelay = 2.0f;
-        [SerializeField] private string sceneToReload = "ARScene";
-
-        private bool isEnding = false;
-
 
         private void ShowWinAndRestart()
         {
             if (isEnding) return;
             isEnding = true;
-            // 2. BẬT OBJECT CHA (BottomPanel)
-            if (bottomPanel != null)
-            {
-                bottomPanel.SetActive(false); // Khi cái này bật, SpeedText tự động hiện theo
-            }
+            
+            if (bottomPanel != null) bottomPanel.SetActive(false);
 
-            // 3. Cập nhật chữ cho SpeedText (nếu cần)
-            if (speedText != null)
-            {
-                speedText.text = "Speed: 0.0 km/h";
-            }
-            if (startScanButton != null)
-            {
-                startScanButton.gameObject.SetActive(true);
-            }
+            if (speedText != null) speedText.text = "Speed: 0.0 km/h";
+            
+            if (startScanButton != null) startScanButton.gameObject.SetActive(true);
+            
             if (winPanel != null) winPanel.SetActive(true);
             if (losePanel != null) losePanel.SetActive(false);
 
             StartCoroutine(ReloadSceneAfterDelay());
         }
 
-        private void ShowLoseAndRestart()
+        // --- CẬP NHẬT: Hiển thị text lý do thua ---
+        private void ShowLoseAndRestart(string reason)
         {
             if (isEnding) return;
             isEnding = true;
             
-            // 2. BẬT OBJECT CHA (BottomPanel)
-            if (bottomPanel != null)
+            if (bottomPanel != null) bottomPanel.SetActive(false);
+
+            if (speedText != null) speedText.text = "Speed: 0.0 km/h";
+            
+            if (startScanButton != null) startScanButton.gameObject.SetActive(true);
+
+            // Gán chữ lý do thua
+            if (loseReasonText != null)
             {
-                bottomPanel.SetActive(false); // Khi cái này bật, SpeedText tự động hiện theo
+                loseReasonText.text = "YOU LOSE!\n" + reason;
             }
 
-            // 3. Cập nhật chữ cho SpeedText (nếu cần)
-            if (speedText != null)
-            {
-                speedText.text = "Speed: 0.0 km/h";
-            }
-            if (startScanButton != null)
-            {
-                startScanButton.gameObject.SetActive(true);
-            }
             if (losePanel != null) losePanel.SetActive(true);
             if (winPanel != null) winPanel.SetActive(false);
 
@@ -816,9 +605,9 @@ namespace LabAR.Vehicle
             yield return new WaitForSeconds(restartDelay);
             SceneManager.LoadScene(sceneToReload);
         }
+        #endregion
 
-
-        #region UI
+        #region UI Update
         private void UpdateSpeedUI()
         {
             if (speedText == null)
@@ -830,7 +619,6 @@ namespace LabAR.Vehicle
 
             speedText.text = $"Speed: {speedKmh:F1} km/h";
         }
-
         #endregion
 
         #region Collision (Optional)
@@ -841,13 +629,10 @@ namespace LabAR.Vehicle
 
             if (collision != null && collision.gameObject != null && collision.gameObject.CompareTag("Obstacle"))
             {
-                // Optional: small penalty
                 currentSpeed = Mathf.Max(baseSpeed, currentSpeed - 1f);
-                Debug.Log("[CarController] Hit obstacle!");
+                Debug.Log("[CarController] Hit obstacle (physic)!");
             }
         }
         #endregion
     }
-
-
 }

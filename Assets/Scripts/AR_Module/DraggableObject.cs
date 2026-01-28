@@ -108,7 +108,7 @@ public class DraggableObject : MonoBehaviour
         // Tăng độ dày tối thiểu lên 0.08 (8cm) - Gần bằng kích thước ô Dock
         // Điều này giúp người dùng bấm vào khoảng không xung quanh vật (trong dock) vẫn ăn.
         Vector3 s = boxCol.size;
-        float clickPadding = 0.08f;
+        float clickPadding = 0.01f;
         if (s.x < clickPadding) s.x = clickPadding;
         if (s.y < clickPadding) s.y = clickPadding;
         if (s.z < clickPadding) s.z = clickPadding;

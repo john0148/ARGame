@@ -256,7 +256,7 @@ namespace LabAR.AR
             Vector3 start = startPointInstance.transform.position;
             Vector3 end = endPointInstance.transform.position;
             float distance = Vector3.Distance(start, end);
-            float targetObjectSize = distance / 10f;
+            float targetObjectSize = distance / 4.5f;
 
             calculatedObjectScale = Vector3.one * targetObjectSize;
         }
@@ -631,9 +631,9 @@ namespace LabAR.AR
             yield return new WaitForSeconds(1.5f);
 
             // --- LOGIC MỚI: LẤY TUẦN TỰ THEO THỨ TỰ QUÉT ---
-            string[] fakeObjects = { "book", "ruler", "spoon", "handbag", "suitcase" };
+            string[] fakeObjects = { "book", "ruler", "backpack", "handbag", "suitcase" };
 
-            // totalScansCount bắt đầu từ 1, nên trừ 1 để lấy index 0 cho lần đầu
+            // totalScansCount bắt đầu từ 1, nên trừback 1 để lấy index 0 cho lần đầu
             // Dùng toán tử % để quay vòng nếu số lần scan vượt quá độ dài mảng
             int index = (totalScansCount - 1) % fakeObjects.Length;
             
@@ -723,8 +723,8 @@ namespace LabAR.AR
             }
 
             int slotCount = itemIds.Count;
-            float slotWidth = 0.1f;
-            float slotSpacing = 0.12f;
+            float slotWidth = 0.05f;
+            float slotSpacing = 0.06f;
             float totalWidth = (slotCount - 1) * slotSpacing;
             float startX = -totalWidth / 2f;
 
