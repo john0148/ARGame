@@ -20,7 +20,7 @@ namespace LabAR.AR
     [System.Serializable]
     public struct ItemDefinition
     {
-        public string id;              
+        public string id;
         public GameObject prefab;
     }
 
@@ -54,7 +54,7 @@ namespace LabAR.AR
         #region AR Components
         [Header("AR System")]
         [SerializeField] private Camera arCamera;
-        
+
         [Tooltip("ARCameraManager from AR Session Origin (REQUIRED!)")]
         [SerializeField] private ARCameraManager arCameraManager;  // ← NEW!
         #endregion
@@ -63,19 +63,17 @@ namespace LabAR.AR
         [Header("AI Scanning (On-Demand Mode)")]
         [Tooltip("Reference to ObjectScanner component")]
         [SerializeField] private ObjectScanner objectScanner;
-        
-        [Tooltip("Enable simulated scanning for testing")]
-        [SerializeField] private bool useSimulatedScanning = true;
-        
+
+
         [Tooltip("How many times to run detection per scan (1-10)")]
         [SerializeField] private int detectionsPerScan = 3;
-        
+
         [Tooltip("Delay between detections (seconds)")]
         [SerializeField] private float delayBetweenDetections = 0.3f;
-        
+
         [Tooltip("Minimum confidence threshold")]
         [SerializeField] private float confidenceThreshold = 0.5f;
-        
+
         [Header("Button Visual Feedback")]
         [SerializeField] private Color readyColor = new Color(0.2f, 0.8f, 0.2f);
         [SerializeField] private Color scanningColor = new Color(0.5f, 0.5f, 0.5f);
@@ -86,7 +84,7 @@ namespace LabAR.AR
         [Header("Game Assets")]
         [SerializeField] private GameObject startPrefab;
         [SerializeField] private GameObject endPrefab;
-        
+
         [Header("Placeable Items Library")]
         [SerializeField] private List<ItemDefinition> availableItems;
 
@@ -110,13 +108,13 @@ namespace LabAR.AR
         private GameObject endPointInstance;
         private GameObject waterInstance;
         private Vector3 calculatedObjectScale;
-        
+
         // Scanning state
         private bool isScanning = false;
         private HashSet<string> detectedLabels = new HashSet<string>();
         private Image scanButtonImage;
         private int totalScansCount = 0;
-        
+
         // Safe camera capture (no RenderTexture needed!)
         private Texture2D cameraTexture;
         private bool isCameraTextureReady = false;
@@ -184,15 +182,13 @@ namespace LabAR.AR
             if (arCamera == null) arCamera = Camera.main;
 
             // Validate ARCameraManager
-            if (arCameraManager == null && !useSimulatedScanning)
+            if (arCameraManager == null)
             {
                 arCameraManager = FindObjectOfType<ARCameraManager>();
-                
+
                 if (arCameraManager == null)
                 {
                     Debug.LogError("[ARGameManager] ARCameraManager not found! Cannot capture camera frames.");
-                    Debug.LogWarning("[ARGameManager] Falling back to simulated mode.");
-                    useSimulatedScanning = true;
                 }
                 else
                 {
@@ -213,19 +209,15 @@ namespace LabAR.AR
                 startScanButton.onClick.AddListener(OnScanButtonClicked);
                 RectTransform rt = startScanButton.GetComponent<RectTransform>();
                 if (rt != null) rt.sizeDelta *= 1.5f;
-                
+
                 scanButtonImage = startScanButton.GetComponent<Image>();
             }
 
             if (startScanButton != null) startScanButton.gameObject.SetActive(false);
             if (dockContainer != null) dockContainer.SetActive(false);
             if (instructionText != null) instructionText.gameObject.SetActive(false);
-            
-            if (!useSimulatedScanning && objectScanner == null)
-            {
-                Debug.LogWarning("[ARGameManager] ObjectScanner not assigned! Using simulated mode.");
-                useSimulatedScanning = true;
-            }
+
+
         }
 
         void Update()
@@ -263,7 +255,7 @@ namespace LabAR.AR
         #endregion
 
         #region Safe On-Demand Scanning
-        
+
         private enum ButtonState
         {
             Ready,
@@ -279,26 +271,17 @@ namespace LabAR.AR
                 return;
             }
 
-            if (useSimulatedScanning)
-            {
-                StartCoroutine(SimulateSingleScan());
-            }
-            else
-            {
-                StartCoroutine(PerformSingleScan());
-            }
+            StartCoroutine(PerformSingleScan());
+
         }
 
-        /// <summary>
-        /// SAFE camera capture using ARFoundation API
-        /// No rendering conflicts, no RenderTexture allocation
-        /// </summary>
+
         private IEnumerator PerformSingleScan()
         {
             if (objectScanner == null)
             {
                 Debug.LogError("[ARGameManager] ObjectScanner not assigned!");
-                StartCoroutine(SimulateSingleScan());
+                isScanning = false;
                 yield break;
             }
 
@@ -314,7 +297,7 @@ namespace LabAR.AR
             // === STEP 1: Disable button ===
             isScanning = true;
             totalScansCount++;
-            
+
             UpdateButtonState(ButtonState.Scanning);
             UpdateStatusText($"Scanning... (Scan #{totalScansCount})");
 
@@ -389,7 +372,7 @@ namespace LabAR.AR
                 instructionText.gameObject.SetActive(false);
 
             isScanning = false;
-            
+
             List<string> validItems = FilterValidLabels(detectedLabels.ToList());
 
             if (validItems.Count > 0)
@@ -433,15 +416,15 @@ namespace LabAR.AR
             {
                 // Convert XRCpuImage to Texture2D
                 var format = TextureFormat.RGB24;
-                
+
                 // Create texture if needed
-                if (cameraTexture == null || 
-                    cameraTexture.width != cpuImage.width || 
+                if (cameraTexture == null ||
+                    cameraTexture.width != cpuImage.width ||
                     cameraTexture.height != cpuImage.height)
                 {
                     if (cameraTexture != null)
                         Destroy(cameraTexture);
-                    
+
                     cameraTexture = new Texture2D(cpuImage.width, cpuImage.height, format, false);
                 }
 
@@ -457,7 +440,7 @@ namespace LabAR.AR
                 // Perform conversion
                 var rawTextureData = cameraTexture.GetRawTextureData<byte>();
                 cpuImage.Convert(conversionParams, rawTextureData);
-                
+
                 // Apply changes
                 cameraTexture.Apply();
 
@@ -528,7 +511,7 @@ namespace LabAR.AR
                     continue;
 
                 string className = detection.className.ToLower().Trim();
-                
+
                 if (!detectedLabels.Contains(className))
                 {
                     detectedLabels.Add(className);
@@ -578,98 +561,9 @@ namespace LabAR.AR
             return validLabels;
         }
 
-        // private IEnumerator SimulateSingleScan()
-        // {
-        //     isScanning = true;
-        //     totalScansCount++;
-            
-        //     UpdateButtonState(ButtonState.Scanning);
-        //     UpdateStatusText($"Simulating scan...");
-            
-        //     yield return new WaitForSeconds(1.5f);
-            
-        //     string[] fakeObjects = { "book", "ruler", "snowboard", "spoon", "surfboard" };
-        //     int randomCount = Random.Range(1, 3);
-            
-        //     for (int i = 0; i < randomCount; i++)
-        //     {
-        //         string randomObject = fakeObjects[Random.Range(0, fakeObjects.Length)];
-        //         detectedLabels.Add(randomObject);
-        //     }
-            
-        //     UpdateButtonState(ButtonState.Success);
-        //     UpdateStatusText($"Found {randomCount} objects\n\nTotal: {detectedLabels.Count}\n\n{GetDetectedObjectsList()}");
-            
-        //     yield return new WaitForSeconds(1.5f);
-            
-        //     if (instructionText != null)
-        //         instructionText.gameObject.SetActive(false);
-            
-        //     isScanning = false;
-        //     // UpdateButtonState(ButtonState.Success);
-        //     List<string> validItems = FilterValidLabels(detectedLabels.ToList());
 
-        //     if (validItems.Count > 0)
-        //     {
-        //         OnAIDetectionFinished(validItems);
-        //     }
-        //     else
-        //     {
-        //         UpdateStatusText("Simulated objects detected but no Prefabs assigned in Inspector!");
-        //         Debug.LogWarning("[ARGameManager] Simulation found items but FilterValidLabels returned 0. Check 'Available Items' list.");
-        //     }
-        // }
 
-        private IEnumerator SimulateSingleScan()
-        {
-            isScanning = true;
-            totalScansCount++; // Lần 1: count = 1. Lần 2: count = 2...
 
-            UpdateButtonState(ButtonState.Scanning);
-            UpdateStatusText($"Scan...");
-
-            yield return new WaitForSeconds(1.5f);
-
-            // --- LOGIC MỚI: LẤY TUẦN TỰ THEO THỨ TỰ QUÉT ---
-            string[] fakeObjects = { "book", "ruler", "backpack", "handbag", "suitcase" };
-
-            // totalScansCount bắt đầu từ 1, nên trừback 1 để lấy index 0 cho lần đầu
-            // Dùng toán tử % để quay vòng nếu số lần scan vượt quá độ dài mảng
-            int index = (totalScansCount - 1) % fakeObjects.Length;
-            
-            string selectedObject = fakeObjects[index];
-
-            // Chỉ thêm đúng 1 object này vào hashset
-            if (!detectedLabels.Contains(selectedObject))
-            {
-                detectedLabels.Add(selectedObject);
-            }
-            // ------------------------------------------------
-
-            UpdateButtonState(ButtonState.Success);
-            UpdateStatusText($"Found: {selectedObject}\n\nTotal collection: {detectedLabels.Count}\n\n{GetDetectedObjectsList()}");
-
-            yield return new WaitForSeconds(1.5f);
-
-            if (instructionText != null)
-                instructionText.gameObject.SetActive(false);
-
-            isScanning = false;
-
-            // --- LOGIC CHUYỂN SANG ĐẶT VẬT (GIỮ NGUYÊN) ---
-            List<string> validItems = FilterValidLabels(detectedLabels.ToList());
-
-            if (validItems.Count > 0)
-            {
-                OnAIDetectionFinished(validItems);
-            }
-            else
-            {
-                // Thông báo lỗi cụ thể hơn để dễ debug
-                // UpdateStatusText($"Simulated '{selectedObject}' but no Prefab assigned for ID: {selectedObject}!");
-                Debug.LogWarning($"[ARGameManager] Simulation found '{selectedObject}' but check 'Available Items' in Inspector. Make sure ID matches exactly.");
-            }
-        }
 
         private IEnumerator HideMessageAfterDelay(float delay)
         {
@@ -689,14 +583,14 @@ namespace LabAR.AR
             Debug.Log($"[ARGameManager] Loading {validLabels.Count} objects");
 
             currentPhase = GamePhase.PlacingObjects;
-            
+
             if (startScanButton != null)
             {
                 startScanButton.gameObject.SetActive(true);
                 var btnText = startScanButton.GetComponentInChildren<TextMeshProUGUI>();
                 if (btnText != null) btnText.text = "+ Scan More";
             }
-            
+
             UpdateStatusText($"Collection: {validLabels.Count} items.\nDrag to map or Scan more.");
             SetHitPlaneForPlacement(true);
             InitializePlacementPhase(validLabels);
@@ -731,7 +625,7 @@ namespace LabAR.AR
             for (int i = 0; i < slotCount; i++)
             {
                 string itemId = itemIds[i];
-                
+
                 ItemDefinition? itemDef = availableItems.FirstOrDefault(
                     item => item.id.ToLower() == itemId.ToLower()
                 );
@@ -855,7 +749,7 @@ namespace LabAR.AR
                 if (buttonText != null)
                     buttonText.text = "Scan Objects (AI)";
             }
-            if(GoButton!= null)
+            if (GoButton != null)
             {
                 GoButton.gameObject.SetActive(true);
             }
@@ -863,41 +757,23 @@ namespace LabAR.AR
             {
                 bottomPanel.SetActive(true); // Khi cái này bật, SpeedText tự động hiện theo
             }
-            if (SpeedText!= null)
+            if (SpeedText != null)
             {
                 SpeedText.gameObject.SetActive(true);
             }
         }
 
 
-        
 
 
-        private IEnumerator SimulateKhaiScanning()
-        {
-            if (startScanButton != null) startScanButton.interactable = false;
-            yield return new WaitForSeconds(1.0f);
-            
-            // --- GIẢ LẬP DANH SÁCH ---
-            List<string> detectedItems = new List<string>() { "cat", "surfboard", "ruler", "book", "tennis racket" };
-            
-            OnAIDetectionFinished(detectedItems);
-        }
-
-
-
-        // --- HÀM THẦN THÁNH: AUTO ORIENT & SCALE (Đã nâng cấp) ---
         private void AutoOrientAndFit(GameObject obj, float maxSlotSize)
         {
-            // B1. Reset về gốc để đo cho chuẩn
             obj.transform.localRotation = Quaternion.identity;
             obj.transform.localScale = Vector3.one;
 
-            // B2. Lấy Bounds của toàn bộ object (bao gồm tất cả con cái)
-            // Khởi tạo bounds tại vị trí của object
             Bounds b = new Bounds(obj.transform.position, Vector3.zero);
             Renderer[] renderers = obj.GetComponentsInChildren<Renderer>();
-            
+
             if (renderers.Length > 0)
             {
                 b = renderers[0].bounds;
@@ -905,12 +781,11 @@ namespace LabAR.AR
             }
             else
             {
-                return; // Không có gì để render thì thôi
+                return;
             }
-            
+
             Vector3 size = b.size;
 
-            // B3. Phân loại 3 cạnh: Dài nhất (Max), Trung bình (Mid), Ngắn nhất (Min)
             var dims = new List<(float val, Vector3 axis)>()
             {
                 (size.x, Vector3.right),
@@ -918,34 +793,26 @@ namespace LabAR.AR
                 (size.z, Vector3.forward)
             };
 
-            // Sắp xếp giảm dần
             dims.Sort((a, b) => b.val.CompareTo(a.val));
 
-            Vector3 maxAxisLocal = dims[0].axis; 
-            Vector3 midAxisLocal = dims[1].axis; 
+            Vector3 maxAxisLocal = dims[0].axis;
+            Vector3 midAxisLocal = dims[1].axis;
 
-            // B4. Tính toán góc xoay
             Quaternion rotToUp = Quaternion.FromToRotation(maxAxisLocal, Vector3.up);
-            
-            // Xoay vector mid theo rotToUp để biết hướng mới của nó
+
             Vector3 midAxisAfterRot1 = rotToUp * midAxisLocal;
             Quaternion rotToRight = Quaternion.FromToRotation(midAxisAfterRot1, Vector3.right);
 
-            // Tổng hợp 2 lần xoay
             Quaternion finalRotation = rotToRight * rotToUp;
             obj.transform.localRotation = finalRotation;
 
-            // B5. Scale cho vừa lỗ (Fit to Slot)
-            // Lấy kích thước dài nhất của vật thể (bất kể nó đang quay hướng nào)
-            float maxDimensionLength = dims[0].val; 
-            
+            float maxDimensionLength = dims[0].val;
+
             if (maxDimensionLength > 0)
             {
-                // Tính toán sao cho cạnh dài nhất của vật chỉ chiếm (slotFillRatio) của ô chứa
                 float targetSize = maxSlotSize * slotFillRatio;
                 float factor = targetSize / maxDimensionLength;
-                
-                // Áp dụng scale đồng nhất
+
                 obj.transform.localScale = Vector3.one * factor;
             }
         }
@@ -962,32 +829,13 @@ namespace LabAR.AR
             gamePlaneAnchor.transform.rotation = spawnRot;
             gamePlaneAnchor.layer = LayerMask.NameToLayer("Default");
 
-            /*// 2. HIT PLANE (GROUND for placement, XZ plane)
-            hitPlane = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hitPlane.name = "Hit_Plane";
-            hitPlane.transform.SetParent(gamePlaneAnchor.transform, false);
-            hitPlane.transform.localPosition = Vector3.zero;
-
-            // Nằm ngang: XZ là mặt phẳng, Y là độ dày
-            hitPlane.transform.localScale = new Vector3(2f, 0.02f, 1f);
-
-            // HitPlane chỉ dùng để raycast kéo thả, không cần render
-            var hitRenderer_1 = hitPlane.GetComponent<MeshRenderer>();
-            if (hitRenderer_1 != null) hitRenderer_1.enabled = false;
-
-            // Giữ collider để raycast được
-            var hitCol = hitPlane.GetComponent<Collider>();
-            if (hitCol != null) hitCol.isTrigger = false; // để raycast hit bình thường*/
-
+            
 
             hitPlane = GameObject.CreatePrimitive(PrimitiveType.Quad);
             hitPlane.name = "Hit_Plane";
             hitPlane.transform.SetParent(gamePlaneAnchor.transform, false);
             hitPlane.transform.localScale = new Vector3(2f, 1f, 1f);
-            /*hitPlane.layer = LayerMask.NameToLayer("Ignore Raycast");
-            var col = hitPlane.GetComponent<Collider>();
-            if (col != null) col.isTrigger = true; // hoặc tắt luôn collider nếu không cần physics*/
-
+ 
 
             MeshRenderer hitRenderer = hitPlane.GetComponent<MeshRenderer>();
             if (hitRenderer != null)
@@ -1093,7 +941,7 @@ namespace LabAR.AR
                 if (mf != null)
                 {
                     Vector3 geometricCenter = mf.sharedMesh.bounds.center;
-                    Vector3 finalOffset = bladeModel.transform.localRotation * 
+                    Vector3 finalOffset = bladeModel.transform.localRotation *
                         Vector3.Scale(geometricCenter, bladeModel.transform.localScale);
                     bladeModel.transform.localPosition = -finalOffset;
                 }
@@ -1116,7 +964,7 @@ namespace LabAR.AR
                 if (spinScript == null) spinScript = bladeRoot.AddComponent<SpinningObstacle>();
             }
         }
-        
+
         private void CreateWater(Transform parent)
         {
             waterInstance = GameObject.CreatePrimitive(PrimitiveType.Cube);

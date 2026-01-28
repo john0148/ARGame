@@ -363,7 +363,7 @@ cpuImage.Dispose();
 
 ### **⚠️ Fallback Needed:**
 - Very old devices without ARFoundation support
-- Editor (use simulated mode)
+- Editor
 
 ### **Fallback Strategy:**
 ```csharp
@@ -371,10 +371,7 @@ void Start()
 {
     if (arCameraManager == null)
     {
-        #if UNITY_EDITOR
-        Debug.Log("Editor mode - using simulation");
-        useSimulatedScanning = true;
-        #else
+
         Debug.LogError("Device doesn't support ARFoundation!");
         // Show error to user
         #endif

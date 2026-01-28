@@ -125,11 +125,6 @@
 - **PlaneVisualizer.cs**: AR plane visualization working
 - **ARGameManager.cs**: Plane detection + placement working
 
-### 🔄 Needs Production Implementation:
-- **ObjectScanner.cs**: Replace mock detection with real ML model
-  - Current: Simulates detection after 2s delay
-  - Production: Unity Barracuda + YOLO or Google Vision API
-
 ---
 
 ## 💡 Why Clone Instead of Reference?
